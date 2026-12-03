@@ -449,3 +449,27 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# The hosted project (`supabase link --project-ref pvimozfewhwbqglfgitk`). `supabase config push`
+# sends the settings above plus these overrides, which keep the hosted project's own values where
+# the local ones are only for development (fast resends) or plan-dependent (pooler, vector buckets).
+[remotes.hosted]
+project_id = "pvimozfewhwbqglfgitk"
+
+[remotes.hosted.auth.email]
+enable_confirmations = true
+max_frequency = "1m"
+
+[remotes.hosted.auth.sms]
+enable_confirmations = true
+
+[remotes.hosted.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.hosted.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.hosted.storage.vector]
+enabled = false
