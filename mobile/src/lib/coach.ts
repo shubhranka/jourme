@@ -10,10 +10,14 @@ export class CoachError extends Error {
   }
 }
 
+// The longest transcript process-entry accepts (ten pages of handwriting fit easily).
+export const MAX_TRANSCRIPT_CHARS = 20_000;
+
 // Asks the process-entry function to read an uploaded (or failed) entry. It answers at once;
-// the entry then shows "processing" until the coach is done.
-export async function startCoaching(entryId: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('process-entry', { body: { entry_id: entryId } });
+// the entry then shows "processing" until the coach is done. With `transcript` (the writer fixed
+// what the coach misread), a read entry is coached again from that text instead of the photos.
+export async function startCoaching(entryId: string, transcript?: string): Promise<void> {
+  const { error } = await supabase.functions.invoke('process-entry', { body: { entry_id: entryId, transcript } });
   if (!error) return;
   if (error instanceof FunctionsHttpError) {
     const body = await (error.context as Response).json().catch(() => ({}));
@@ -31,6 +35,8 @@ export function coachErrorMessage(error: unknown): string {
       return 'Couldn’t reach Jourme. Check your connection and try again.';
     case 'not_ready':
       return 'Coach is already on it.';
+    case 'bad_request':
+      return 'Coach couldn’t take that text. Make sure it isn’t empty or very long.';
     default:
       return 'Something went wrong. Please try again.';
   }
@@ -40,6 +46,15 @@ export function useStartCoaching(entryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => startCoaching(entryId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: entryKeys.entry(entryId) }),
+  });
+}
+
+// "Fix the text": coach the entry again from the writer's corrected transcript.
+export function useFixTranscript(entryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (transcript: string) => startCoaching(entryId, transcript),
     onSettled: () => queryClient.invalidateQueries({ queryKey: entryKeys.entry(entryId) }),
   });
 }

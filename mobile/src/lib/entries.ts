@@ -173,6 +173,7 @@ const PAGE_URL_SECONDS = 60 * 60;
 
 const ENTRY_COLUMNS =
   'id, entry_number, local_date, status, just_listen, mood, transcript, corrections, heavy, safety_flag, saved_at, coach_error, ' +
+  'transcript_edited, uncertain_words, ' +
   'coach_persona, coach_reply, native_version, native_score, score_delta, avg_sentence_len, entry_pages(page_index, storage_path)';
 
 // process-entry starts coach_error with a code when the writer can do something about it.
@@ -198,6 +199,8 @@ export function useSavedEntry(id: string) {
         safety_flag: boolean;
         saved_at: string | null;
         coach_error: string | null;
+        transcript_edited: boolean;
+        uncertain_words: string[];
         entry_pages: { page_index: number; storage_path: string }[];
       };
 
@@ -217,6 +220,8 @@ export function useSavedEntry(id: string) {
         heavy: row.heavy,
         safetyFlag: row.safety_flag,
         savedAt: row.saved_at,
+        transcriptEdited: row.transcript_edited,
+        uncertainWords: row.uncertain_words,
         failReason: row.status === 'failed' ? failReason(row.coach_error) : null,
         feedback: row.status === 'ready' ? toFeedback(row) : null,
       };

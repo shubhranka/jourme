@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "bakeoff": "node --env-file-if-exists=.env scripts/ocr-bakeoff.ts",
+    "eval:coach": "node --env-file-if-exists=.env scripts/eval-coach.ts",
     "test": "node --test \"scripts/**/*.test.ts\" \"supabase/functions/_shared/**/*.test.ts\"",
     "test:db": "supabase test db",
     "typecheck": "tsc --noEmit",

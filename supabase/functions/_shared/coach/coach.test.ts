@@ -3,7 +3,9 @@ import { test } from "node:test";
 
 import { alignCorrections } from "./align.ts";
 import { computeMetrics, sentences } from "./metrics.ts";
-import type { ModelCorrection } from "./schema.ts";
+import { coachPrompt, type LearnerContext, textInstruction } from "./prompt.ts";
+import { calmReply, cleanReply, coachResult, IncompleteReply, readingFields } from "./result.ts";
+import { COACH_TEXT_SCHEMA, type ModelCorrection } from "./schema.ts";
 import { nativeScore } from "./score.ts";
 
 const rajma =
@@ -117,4 +119,96 @@ test("score: fewer mistakes never lowers the score, and it stays in range", () =
   assert.equal(nativeScore(150, 0, m).fluency, 100);
   assert.equal(nativeScore(-5, 40, m).accuracy, 0);
   assert.ok(nativeScore(100, 0, computeMetrics("word ".repeat(200).trim() + ".")).complexity < 100, "one 200-word sentence is too long");
+});
+
+// result -----------------------------------------------------------------------------------
+
+const learner: LearnerContext = {
+  name: "Asha",
+  nativeLanguage: "Hindi",
+  learningGoal: "Sound natural at work",
+  persona: "cheerleader",
+  recurring: [],
+  crutchWords: [],
+};
+
+const reply = {
+  mood: "happy" as const,
+  heavy: false,
+  safety_flag: false,
+  coach_reply: "Rajma you cooked yourself? Proper win!",
+  corrections: [fix("I eat", "I ate"), fix("Today", "Yesterday")],
+  native_version: "Today I ate rajma chawal I'd cooked myself.",
+  correct_patterns: ["articles" as const],
+  fluency: 70,
+};
+
+test("result: photos — the model's transcript, with corrections placed and logged", () => {
+  const r = coachResult({ ...reply, handwritten: true, transcript: rajma, uncertain_words: ["rajma"] }, learner, "groq:test");
+  assert.equal(r.transcript, rajma);
+  assert.deepEqual(r.uncertain_words, ["rajma"]);
+  // "Today" → "Yesterday" isn't a real mistake but sits in the transcript, so alignment keeps it;
+  // both are placed and both are logged as grammar.
+  assert.deepEqual(r.corrections.map((c) => rajma.slice(c.start, c.end)), ["Today", "I eat"]);
+  assert.equal(r.mistakes.length, 2);
+  assert.equal(r.coach_model, "groq:test");
+  assert.equal(r.coach_reply, "Rajma you cooked yourself? Proper win!", "a light entry keeps its exclamation marks");
+});
+
+test("result: the writer's own text replaces the transcript, with nothing uncertain", () => {
+  const fixed = rajma.replace("rajma", "rajma chawal");
+  // The text path's reply has no transcript fields at all.
+  const r = coachResult(reply, learner, "groq:test", fixed);
+  assert.equal(r.transcript, fixed);
+  assert.deepEqual(r.uncertain_words, []);
+  assert.equal(r.word_count, computeMetrics(fixed).wordCount);
+  assert.ok(r.corrections.every((c) => fixed.slice(c.start, c.end) === c.original));
+});
+
+test("result: no handwriting and empty replies", () => {
+  const two = { maxSentences: 2 };
+  assert.throws(() => readingFields({ ...reply, handwritten: false, transcript: "", uncertain_words: [] }, two), /^Error: no_handwriting/);
+  assert.throws(() => readingFields({ ...reply, handwritten: true, transcript: " ", uncertain_words: [] }, two), IncompleteReply);
+  assert.throws(() => readingFields({ ...reply, coach_reply: "" }, { ...two, writerText: "text" }), IncompleteReply);
+  assert.throws(() => readingFields({ ...reply, coach_reply: '{"corrections": []}' }, { ...two, writerText: "text" }), IncompleteReply, "nothing but spill");
+});
+
+test("result: heavy or flagged entries get a calm reply whatever the persona", () => {
+  const sad = { ...reply, heavy: true, coach_reply: "I'm so sorry about your grandmother! Your courage is truly beautiful!!" };
+  const opts = { writerText: "text", maxSentences: 4 };
+  assert.equal(readingFields(sad, opts).coach_reply, "I'm so sorry about your grandmother. Your courage is truly beautiful.");
+  assert.equal(readingFields({ ...reply, safety_flag: true, coach_reply: "Really?! Please talk to someone!" }, opts).coach_reply, "Really? Please talk to someone.");
+  assert.equal(calmReply("No change."), "No change.");
+});
+
+// prompt and schema ------------------------------------------------------------------------
+
+test("prompt: the text source has no transcription rules, the photo source does", () => {
+  assert.ok(coachPrompt(learner, "photos").includes("Transcription rules"));
+  assert.ok(coachPrompt(learner, "photos").includes("uncertain_words"));
+  const text = coachPrompt(learner, "text");
+  assert.ok(!text.includes("Transcription rules"));
+  assert.ok(!text.includes("uncertain_words"));
+  assert.ok(text.includes("from their text"));
+  assert.ok(textInstruction("Hello.").includes('"""\nHello.\n"""'));
+});
+
+test("schema: coaching from text asks for no transcript", () => {
+  const keys = Object.keys(COACH_TEXT_SCHEMA.properties!);
+  for (const k of ["handwritten", "transcript", "uncertain_words"]) assert.ok(!keys.includes(k), k);
+  assert.deepEqual(COACH_TEXT_SCHEMA.required, keys);
+  assert.ok(keys.includes("corrections") && keys.includes("coach_reply") && keys.includes("heavy"));
+});
+
+test("result: a reply that runs into the rest of the answer is cut, and kept to its sentences", () => {
+  // Seen live (Qwen on Groq, coaching from text): the corrections spilled into the reply.
+  const spilled =
+    "You got the job started and cooked a full meal by yourself? That is a massive double win today! I am so proud of how much you accomplished in just one day. corrections=[\n {original: \"in new office\", repalcement: \"in your new office\"}";
+  assert.equal(cleanReply(spilled, 2), "You got the job started and cooked a full meal by yourself? That is a massive double win today!");
+  assert.equal(cleanReply('Lovely day. {"note_title": "x"}', 2), "Lovely day.");
+  assert.equal(cleanReply("He said “wow.” Then left. Later more.", 2), "He said “wow.” Then left.");
+  assert.equal(cleanReply("No full stop at the end", 2), "No full stop at the end");
+  assert.equal(cleanReply("Your original plan: rest. Good idea.", 2), "Your original plan: rest. Good idea.", "ordinary words aren't spill");
+  const r = coachResult({ ...reply, coach_reply: spilled }, learner, "groq:test", rajma);
+  assert.equal(r.coach_reply, "You got the job started and cooked a full meal by yourself? That is a massive double win today!");
 });

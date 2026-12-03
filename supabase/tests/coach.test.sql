@@ -1,7 +1,7 @@
 -- Run with `npx supabase test db`. Everything happens in one transaction and is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(35);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-1111-0000-0000-000000000001', 'coach-a@example.com'),
@@ -98,6 +98,80 @@ update public.entries set status = 'failed' where id = 'e2000000-0000-0000-0000-
 select throws_ok(
   $$ select * from public.coach_claim('aaaaaaaa-1111-0000-0000-000000000001', 'e2000000-0000-0000-0000-000000000002', 'test/model') $$,
   'P0001', 'daily_limit', 'the sixth read of the day is refused'
+);
+
+-- Fixing the transcript ------------------------------------------------------------------------
+-- A new day for the cap. e1 is ready with one past_tense mistake logged; e3 hasn't been read;
+-- e4 is a Just Listen entry.
+update public.coach_runs set local_date = local_date - 1 where user_id = 'aaaaaaaa-1111-0000-0000-000000000001';
+insert into public.entries (id, user_id, status, created_at) values
+  ('e3000000-0000-0000-0000-000000000003', 'aaaaaaaa-1111-0000-0000-000000000001', 'uploaded', now());
+insert into public.entries (id, user_id, status, just_listen, transcript, created_at) values
+  ('e4000000-0000-0000-0000-000000000004', 'aaaaaaaa-1111-0000-0000-000000000001', 'ready', true, 'A sad day.', now());
+
+create temp table claim3 as select * from public.coach_claim(
+  'aaaaaaaa-1111-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001', 'test/model', 'Today I eat rice. It was very very good food.'
+);
+select results_eq(
+  $$ select status::text, transcript, transcript_edited, uncertain_words from public.entries where id = 'e1000000-0000-0000-0000-000000000001' $$,
+  $$ values ('processing', 'Today I eat rice. It was very very good food.', true, '{}'::text[]) $$,
+  'a fixed transcript is stored at once and the entry is coached again'
+);
+select is((select edited_transcript from claim3), 'Today I eat rice. It was very very good food.', 'the claim hands back the text to coach from');
+select throws_ok(
+  $$ select * from public.coach_claim('aaaaaaaa-1111-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001', 'test/model', 'Again.') $$,
+  'P0002', 'not_ready', 'an entry being coached can''t be fixed again meanwhile'
+);
+select results_eq(
+  $$ select slug, total, this_week from public.coach_error_history(
+       'aaaaaaaa-1111-0000-0000-000000000001', array['past_tense'], 'e1000000-0000-0000-0000-000000000001') $$,
+  $$ values ('past_tense', 2, 1) $$,
+  'on a re-run, the entry''s own earlier mistakes don''t count as history'
+);
+select is(
+  (select public.coach_context('aaaaaaaa-1111-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001') -> 'recurring'),
+  '[["Past tense", 2], ["Articles (a / the)", 1]]'::jsonb,
+  '…nor as recurring mistakes in the prompt'
+);
+
+select public.coach_fail((select run_id from claim3), 'e1000000-0000-0000-0000-000000000001', 'provider timeout');
+select results_eq(
+  $$ select status::text, transcript from public.entries where id = 'e1000000-0000-0000-0000-000000000001' $$,
+  $$ values ('failed', 'Today I eat rice. It was very very good food.') $$,
+  'a failed re-run keeps the writer''s text'
+);
+create temp table claim4 as select * from public.coach_claim('aaaaaaaa-1111-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001', 'test/model');
+select is(
+  (select edited_transcript from claim4), 'Today I eat rice. It was very very good food.',
+  'trying again coaches from the fixed text, not the photos'
+);
+select lives_ok($$
+  select public.coach_save(
+    (select run_id from claim4),
+    'e1000000-0000-0000-0000-000000000001',
+    '{"transcript": "Today I eat rice. It was very very good food.", "uncertain_words": [], "mood": "happy",
+      "heavy": false, "safety_flag": false, "coach_persona": "friend", "coach_reply": "Rice again? Bold.",
+      "native_version": "Today I ate rice. It was delicious.", "native_score": 74, "score_version": 1,
+      "avg_sentence_len": 5, "word_count": 10, "coach_model": "test/model", "correct_patterns": [],
+      "corrections": [{"kind": "grammar", "start": 6, "end": 11, "original": "I eat", "replacement": "I ate",
+                       "error_type": "past_tense", "note_title": "Past tense", "note_body": "Past.", "tag": "Seen before"}],
+      "mistakes": [{"error_type": "past_tense", "original": "I eat", "corrected": "I ate"}],
+      "crutch": [{"word": "very", "count": 2, "alternatives": ["really"]}]}'::jsonb,
+    '{"input_tokens": 900, "output_tokens": 700, "cost_usd": 0, "latency_ms": 2500}'::jsonb
+  )
+$$, 'the re-run saves');
+select results_eq(
+  $$ select status::text, transcript_edited, word_count from public.entries where id = 'e1000000-0000-0000-0000-000000000001' $$,
+  $$ values ('ready', true, 10) $$,
+  'the entry is ready again and remembers its text was fixed'
+);
+select throws_ok(
+  $$ select * from public.coach_claim('aaaaaaaa-1111-0000-0000-000000000001', 'e3000000-0000-0000-0000-000000000003', 'test/model', 'Text.') $$,
+  'P0002', 'not_ready', 'an entry that was never read has no transcript to fix'
+);
+select throws_ok(
+  $$ select * from public.coach_claim('aaaaaaaa-1111-0000-0000-000000000001', 'e4000000-0000-0000-0000-000000000004', 'test/model', 'Text.') $$,
+  'P0002', 'not_ready', 'a Just Listen entry can''t be fixed'
 );
 
 -- What users can do ---------------------------------------------------------------------------------

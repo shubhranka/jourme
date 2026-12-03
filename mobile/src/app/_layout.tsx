@@ -82,6 +82,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
           <Stack.Screen name="entry/[id]" />
           <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: colors.scanner.bg } }} />
           <Stack.Screen name="settings/[field]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="transcript/[id]" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         {/* Google sign-in returns here signed out, so it sits outside the guards. It must stay
             last: a blocked route falls back to the first available screen, which must be sign-in. */}

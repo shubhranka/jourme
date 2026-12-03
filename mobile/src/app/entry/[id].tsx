@@ -55,6 +55,7 @@ function Feedback({
   saved = false,
   saving = false,
   saveError,
+  onFixText,
   children,
 }: {
   entry: Entry;
@@ -63,6 +64,7 @@ function Feedback({
   saved?: boolean;
   saving?: boolean;
   saveError?: string | null;
+  onFixText?: () => void;
   children?: ReactNode;
 }) {
   const delta = entry.scoreDeltaVsLastWeek;
@@ -108,6 +110,11 @@ function Feedback({
                 <Text style={styles.legendText}>Word upgrade</Text>
               </View>
             </View>
+            {onFixText && (
+              <Pressable onPress={onFixText} accessibilityRole="button" hitSlop={8} style={styles.fixLink}>
+                <Text style={styles.fixLinkText}>Coach misread a word? Fix the text ›</Text>
+              </Pressable>
+            )}
           </Card>
 
           {entry.notes.length > 0 && (
@@ -223,6 +230,7 @@ function SavedEntryScreen({ id, back }: { id: string; back: () => void }) {
         saved={!!entry.savedAt}
         saving={save.isPending}
         saveError={save.error ? 'Couldn’t save it. Check your connection and try again.' : null}
+        onFixText={() => router.push({ pathname: '/transcript/[id]', params: { id } })}
         onSave={() => {
           if (entry.savedAt) router.navigate('/progress');
           else save.mutate(undefined, { onSuccess: () => router.navigate('/progress') });
@@ -271,7 +279,9 @@ function SavedEntryScreen({ id, back }: { id: string; back: () => void }) {
         {entry.status === 'processing' || start.isPending ? (
           <View style={styles.reading} accessibilityLiveRegion="polite" aria-live="polite">
             <ActivityIndicator color={colors.primary} />
-            <Text style={[styles.bubbleText, { flex: 1 }]}>Reading your handwriting… This takes about a minute.</Text>
+            <Text style={[styles.bubbleText, { flex: 1 }]}>
+              {entry.transcriptEdited ? 'Checking your text… This only takes a moment.' : 'Reading your handwriting… This takes about a minute.'}
+            </Text>
           </View>
         ) : (
           <View style={{ gap: 12 }}>
@@ -280,6 +290,8 @@ function SavedEntryScreen({ id, back }: { id: string; back: () => void }) {
                 ? `I couldn’t find any handwriting in ${one ? 'this photo' : 'these photos'}. Scan your notebook page, or try again if I got it wrong.`
                 : entry.failReason?.kind === 'too_many_pages'
                   ? `I can read up to ${entry.failReason.max} pages at once right now, and this entry has ${entry.pageCount}. Scan it again as shorter entries.`
+                  : entry.status === 'failed' && entry.transcriptEdited
+                  ? 'I couldn’t check your text just now.'
                   : entry.status === 'failed'
                   ? `I couldn’t read ${one ? 'this page' : 'these pages'} just now.`
                   : `${one ? 'Your page is' : 'Your pages are'} saved. I haven’t read ${one ? 'it' : 'them'} yet.`}
@@ -380,6 +392,8 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 14, height: 10, borderRadius: 3, backgroundColor: colors.yellow },
   legendText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.muted },
+  fixLink: { alignSelf: 'flex-start', paddingTop: 2 },
+  fixLinkText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
 
   note: { borderRadius: radii.lg, paddingVertical: 14, gap: 6 },
   noteTitle: { fontFamily: fonts.bold, fontSize: 15, flexShrink: 1 },

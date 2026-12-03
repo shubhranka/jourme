@@ -85,14 +85,14 @@ isOneToOne: false
                   ]
                 },"entries": {
                   Row: {
-                    "avg_sentence_len": number | null,"coach_error": string | null,"coach_model": string | null,"coach_persona": Database["public"]['Enums']["persona"] | null,"coach_reply": string | null,"correct_patterns": (string)[],"corrections": NonNullable<Json>,"created_at": string,"entry_number": number | null,"heavy": boolean,"id": string,"just_listen": boolean,"local_date": string,"mood": Database["public"]['Enums']["mood"] | null,"native_score": number | null,"native_version": string | null,"processed_at": string | null,"prompt_id": number | null,"safety_flag": boolean,"saved_at": string | null,"score_delta": number | null,"score_version": number | null,"search": unknown,"status": Database["public"]['Enums']["entry_status"],"transcript": string | null,"uncertain_words": (string)[],"updated_at": string,"user_id": string,"word_count": number | null
+                    "avg_sentence_len": number | null,"coach_error": string | null,"coach_model": string | null,"coach_persona": Database["public"]['Enums']["persona"] | null,"coach_reply": string | null,"correct_patterns": (string)[],"corrections": NonNullable<Json>,"created_at": string,"entry_number": number | null,"heavy": boolean,"id": string,"just_listen": boolean,"local_date": string,"mood": Database["public"]['Enums']["mood"] | null,"native_score": number | null,"native_version": string | null,"processed_at": string | null,"prompt_id": number | null,"safety_flag": boolean,"saved_at": string | null,"score_delta": number | null,"score_version": number | null,"search": unknown,"status": Database["public"]['Enums']["entry_status"],"transcript": string | null,"transcript_edited": boolean,"uncertain_words": (string)[],"updated_at": string,"user_id": string,"word_count": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avg_sentence_len"?: number | null,"coach_error"?: string | null,"coach_model"?: string | null,"coach_persona"?: Database["public"]['Enums']["persona"] | null,"coach_reply"?: string | null,"correct_patterns"?: (string)[],"corrections"?: NonNullable<Json>,"created_at"?: string,"entry_number"?: number | null,"heavy"?: boolean,"id"?: string,"just_listen"?: boolean,"local_date"?: string,"mood"?: Database["public"]['Enums']["mood"] | null,"native_score"?: number | null,"native_version"?: string | null,"processed_at"?: string | null,"prompt_id"?: number | null,"safety_flag"?: boolean,"saved_at"?: string | null,"score_delta"?: number | null,"score_version"?: number | null,"search"?: never,"status"?: Database["public"]['Enums']["entry_status"],"transcript"?: string | null,"uncertain_words"?: (string)[],"updated_at"?: string,"user_id"?: string,"word_count"?: number | null
+                    "avg_sentence_len"?: number | null,"coach_error"?: string | null,"coach_model"?: string | null,"coach_persona"?: Database["public"]['Enums']["persona"] | null,"coach_reply"?: string | null,"correct_patterns"?: (string)[],"corrections"?: NonNullable<Json>,"created_at"?: string,"entry_number"?: number | null,"heavy"?: boolean,"id"?: string,"just_listen"?: boolean,"local_date"?: string,"mood"?: Database["public"]['Enums']["mood"] | null,"native_score"?: number | null,"native_version"?: string | null,"processed_at"?: string | null,"prompt_id"?: number | null,"safety_flag"?: boolean,"saved_at"?: string | null,"score_delta"?: number | null,"score_version"?: number | null,"search"?: never,"status"?: Database["public"]['Enums']["entry_status"],"transcript"?: string | null,"transcript_edited"?: boolean,"uncertain_words"?: (string)[],"updated_at"?: string,"user_id"?: string,"word_count"?: number | null
                   }
                   Update: {
-                    "avg_sentence_len"?: number | null,"coach_error"?: string | null,"coach_model"?: string | null,"coach_persona"?: Database["public"]['Enums']["persona"] | null,"coach_reply"?: string | null,"correct_patterns"?: (string)[],"corrections"?: NonNullable<Json>,"created_at"?: string,"entry_number"?: number | null,"heavy"?: boolean,"id"?: string,"just_listen"?: boolean,"local_date"?: string,"mood"?: Database["public"]['Enums']["mood"] | null,"native_score"?: number | null,"native_version"?: string | null,"processed_at"?: string | null,"prompt_id"?: number | null,"safety_flag"?: boolean,"saved_at"?: string | null,"score_delta"?: number | null,"score_version"?: number | null,"search"?: never,"status"?: Database["public"]['Enums']["entry_status"],"transcript"?: string | null,"uncertain_words"?: (string)[],"updated_at"?: string,"user_id"?: string,"word_count"?: number | null
+                    "avg_sentence_len"?: number | null,"coach_error"?: string | null,"coach_model"?: string | null,"coach_persona"?: Database["public"]['Enums']["persona"] | null,"coach_reply"?: string | null,"correct_patterns"?: (string)[],"corrections"?: NonNullable<Json>,"created_at"?: string,"entry_number"?: number | null,"heavy"?: boolean,"id"?: string,"just_listen"?: boolean,"local_date"?: string,"mood"?: Database["public"]['Enums']["mood"] | null,"native_score"?: number | null,"native_version"?: string | null,"processed_at"?: string | null,"prompt_id"?: number | null,"safety_flag"?: boolean,"saved_at"?: string | null,"score_delta"?: number | null,"score_version"?: number | null,"search"?: never,"status"?: Database["public"]['Enums']["entry_status"],"transcript"?: string | null,"transcript_edited"?: boolean,"uncertain_words"?: (string)[],"updated_at"?: string,"user_id"?: string,"word_count"?: number | null
                   }
                   Relationships: [
                     {
@@ -198,15 +198,15 @@ isOneToOne: false
           }
           Functions: {
             "coach_claim":
-{ Args: { "p_entry_id": string,"p_model": string,"p_user_id": string }; Returns: {
-              "just_listen": boolean,"run_id": number
+{ Args: { "p_entry_id": string,"p_model": string,"p_transcript"?: string,"p_user_id": string }; Returns: {
+              "edited_transcript": string,"just_listen": boolean,"run_id": number
             }[]
                            },
 "coach_context":
-{ Args: { "p_user_id": string }; Returns: Json
+{ Args: { "p_entry_id"?: string,"p_user_id": string }; Returns: Json
                            },
 "coach_error_history":
-{ Args: { "p_slugs": (string)[],"p_user_id": string }; Returns: {
+{ Args: { "p_entry_id"?: string,"p_slugs": (string)[],"p_user_id": string }; Returns: {
               "slug": string,"this_week": number,"total": number
             }[]
                            },

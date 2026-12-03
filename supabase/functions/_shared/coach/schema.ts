@@ -85,3 +85,15 @@ export const COACH_SCHEMA: JsonSchema = {
   properties: coachProperties,
   required: Object.keys(coachProperties),
 };
+
+// Coaching from the writer's own typed-out text: nothing to transcribe.
+const READING_ONLY = ["handwritten", "transcript", "uncertain_words"];
+export type CoachTextResult = Omit<CoachResult, "handwritten" | "transcript" | "uncertain_words">;
+
+const coachTextProperties = Object.fromEntries(Object.entries(coachProperties).filter(([key]) => !READING_ONLY.includes(key)));
+
+export const COACH_TEXT_SCHEMA: JsonSchema = {
+  type: "object",
+  properties: coachTextProperties,
+  required: Object.keys(coachTextProperties),
+};

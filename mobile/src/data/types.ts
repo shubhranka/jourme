@@ -68,6 +68,10 @@ export type SavedEntry = EntrySummary & {
   heavy: boolean;
   safetyFlag: boolean;
   savedAt: string | null;
+  // The writer fixed the transcript; the coach reads that text, not the photos.
+  transcriptEdited: boolean;
+  // Words the coach couldn't read with confidence (shown when fixing the text).
+  uncertainWords: string[];
   // Why the last coaching attempt failed, when it's something the writer can act on.
   failReason: { kind: 'no_handwriting' } | { kind: 'too_many_pages'; max: number } | null;
   feedback: Entry | null; // when status is ready
