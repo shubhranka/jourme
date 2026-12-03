@@ -79,7 +79,21 @@ export type SavedEntry = EntrySummary & {
 
 export type TrackerStatus = 'needs-work' | 'improving' | 'new' | 'mastered';
 
+// get_progress() counts per error type; windows count journal days back from today.
+export type TrackerCounts = {
+  slug: string;
+  name: string;
+  total: number; // all time
+  firstSeen: LocalDate;
+  last30: number; // the last 30 days, today included
+  last14: number; // the last 14 days
+  prev14: number; // the 14 days before those
+  inLast6: number; // how many of the writer's last 6 scored entries had this mistake
+  correctInLast6: number; // and how many of them used it correctly
+};
+
 export type TrackerRow = {
+  slug: string;
   name: string;
   status: TrackerStatus;
   count30d: number;
@@ -88,11 +102,49 @@ export type TrackerRow = {
 
 export type CrutchWord = { word: string; count: number; alternatives: string[] };
 
+// One journal week (Monday first): the average Native-like score, or null without scored entries.
+export type WeekScore = { start: LocalDate; score: number | null; entries: number };
+
 export type Progress = {
-  score: number;
-  weeklyScores: number[]; // oldest first, last = this week
-  tracker: TrackerRow[];
-  crutchWords: CrutchWord[];
+  today: LocalDate;
+  scored: number; // entries Coach has scored, all time
+  weeks: WeekScore[]; // the last 8, oldest first
+  tracker: TrackerCounts[];
+  crutchWords: CrutchWord[]; // top 3 of the last 30 days
+};
+
+// A saved entry in the Journal's month calendar.
+export type CalendarEntry = {
+  id: string;
+  number: number;
+  localDate: LocalDate;
+  status: EntryStatus;
+  justListen: boolean;
+  mood: Mood | null;
+  excerpt: string | null; // the start of the transcript, once read
+};
+
+// A part of a search snippet; `match` parts are the words searched for.
+export type SnippetPart = { text: string; match: boolean };
+
+export type SearchResult = {
+  id: string;
+  number: number;
+  localDate: LocalDate;
+  mood: Mood | null;
+  justListen: boolean;
+  snippet: SnippetPart[];
+};
+
+export type SearchResults = { total: number; results: SearchResult[] };
+
+// The latest read entry from this day in an earlier year.
+export type OnThisDay = {
+  id: string;
+  localDate: LocalDate;
+  mood: Mood | null;
+  excerpt: string;
+  todayMood: Mood | null; // what Coach read today, if anything
 };
 
 // The learner's settings (the `profiles` row).

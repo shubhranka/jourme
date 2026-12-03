@@ -219,10 +219,23 @@ isOneToOne: false
 "complete_entry_upload":
 { Args: { "p_entry_id": string }; Returns: undefined
                            },
+"get_month_entries":
+{ Args: { "p_month": string }; Returns: {
+              "entry_number": number,"excerpt": string,"id": string,"just_listen": boolean,"local_date": string,"mood": Database["public"]['Enums']["mood"],"status": Database["public"]['Enums']["entry_status"]
+            }[]
+                           },
+"get_on_this_day":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "excerpt": string,"id": string,"local_date": string,"mood": Database["public"]['Enums']["mood"],"today_mood": Database["public"]['Enums']["mood"]
+            }[]
+                           },
 "get_profile_stats":
 { Args: Record<PropertyKey, never>; Returns: {
               "entry_count": number,"page_count": number,"word_count": number
             }[]
+                           },
+"get_progress":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_streak":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -233,6 +246,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "id": number,"text": string
             }[]
+                           },
+"is_anniversary":
+{ Args: { "d": string,"today": string }; Returns: boolean
                            },
 "is_valid_timezone":
 { Args: { "tz": string }; Returns: boolean
@@ -245,6 +261,11 @@ isOneToOne: false
                            },
 "save_entry_to_vault":
 { Args: { "p_entry_id": string }; Returns: undefined
+                           },
+"search_entries":
+{ Args: { "p_query": string }; Returns: {
+              "entry_number": number,"id": string,"just_listen": boolean,"local_date": string,"mood": Database["public"]['Enums']["mood"],"snippet": string,"total": number
+            }[]
                            },
 "shuffle_today_prompt":
 { Args: Record<PropertyKey, never>; Returns: {

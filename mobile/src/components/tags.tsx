@@ -14,6 +14,15 @@ export function MoodTag({ mood, size = 'md' }: { mood: Mood; size?: 'sm' | 'md' 
   );
 }
 
+// For entries Coach only listened to (no corrections or scores).
+export function JustListenTag() {
+  return (
+    <View style={[styles.pill, { backgroundColor: colors.navy }]}>
+      <Text style={[styles.label, { color: '#FFFFFF' }]}>Just Listen</Text>
+    </View>
+  );
+}
+
 export function NoteTag({ tag }: { tag: NoteTagData }) {
   const grammar = tag.kind === 'grammar';
   return (

@@ -1,48 +1,31 @@
-import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Pressable, Text as RNText, StyleSheet, TextInput, View } from 'react-native';
 
-import { IconButton } from '@/components/buttons';
+import { Button, IconButton } from '@/components/buttons';
 import { Card } from '@/components/card';
+import { FieldError } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { OnThisDayCard } from '@/components/on-this-day';
 import { Screen } from '@/components/screen';
+import { JustListenTag, MoodTag } from '@/components/tags';
 import { Text } from '@/components/text';
-import { entries, MOCK_TODAY, moodsByDate, onThisDayEntryId } from '@/data/mock';
-import type { Mood } from '@/data/types';
-import { formatMonth, formatShortDate, monthGrid, parseLocalDate, toLocalDate } from '@/lib/dates';
-import { useProfileStats } from '@/lib/entries';
+import type { CalendarEntry, LocalDate, Mood } from '@/data/types';
+import { formatLongDate, formatMonth, formatShortDate, monthGrid, parseLocalDate, toLocalDate } from '@/lib/dates';
+import { useProfileStats, useStreak } from '@/lib/entries';
+import { MIN_SEARCH_CHARS, useDebounced, useMonthEntries, useOnThisDay, useSearchEntries } from '@/lib/journal';
 import { plural } from '@/lib/text';
 import { MOOD_ORDER, MOODS } from '@/theme/moods';
 import { colors, em, fonts, radii } from '@/theme/tokens';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-// Search results, the calendar and On this day become real in Phase 5; the page count is real.
 export default function JournalScreen() {
   const pageCount = useProfileStats().data?.pageCount ?? 0;
-  const today = parseLocalDate(MOCK_TODAY);
-  const [month, setMonth] = useState({ year: today.getFullYear(), month: today.getMonth() });
+  // The journal day (4 AM rollover) from the server; the device date until it loads.
+  const today = useStreak().data?.today ?? toLocalDate(new Date());
   const [query, setQuery] = useState('');
-  const atCurrentMonth = month.year === today.getFullYear() && month.month === today.getMonth();
-  const flashback = entries[onThisDayEntryId];
-  const todayMood = moodsByDate[MOCK_TODAY];
-
-  const cells = monthGrid(month.year, month.month).map((day) => {
-    if (day === null) return null;
-    const date = toLocalDate(new Date(month.year, month.month, day));
-    return { day, date, mood: moodsByDate[date] as Mood | undefined, future: date > MOCK_TODAY, isToday: date === MOCK_TODAY };
-  });
-  const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => {
-    const week = cells.slice(w * 7, w * 7 + 7);
-    return [...week, ...Array<null>(7 - week.length).fill(null)];
-  });
-  const counts = Object.fromEntries(MOOD_ORDER.map((m) => [m, cells.filter((c) => c?.mood === m).length])) as Record<Mood, number>;
-
-  const shift = (delta: number) =>
-    setMonth(({ year, month: m }) => {
-      const d = new Date(year, m + delta, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
-    });
+  const trimmed = query.trim();
 
   return (
     <Screen gap={14}>
@@ -59,22 +42,135 @@ export default function JournalScreen() {
           placeholderTextColor={colors.muted}
           accessibilityLabel="Search your notebook"
           returnKeyType="search"
+          autoCorrect={false}
+          autoCapitalize="none"
           style={styles.searchInput}
         />
+        {query.length > 0 && (
+          <IconButton
+            icon="close"
+            variant="bare"
+            iconSize={18}
+            color={colors.muted}
+            accessibilityLabel="Clear search"
+            style={styles.clear}
+            onPress={() => setQuery('')}
+          />
+        )}
       </View>
 
+      {trimmed ? <SearchResultsList query={trimmed} /> : <Browse today={today} />}
+    </Screen>
+  );
+}
+
+function SearchResultsList({ query }: { query: string }) {
+  const debounced = useDebounced(query, 250);
+  const search = useSearchEntries(debounced);
+  const data = search.data;
+  const stale = search.isPlaceholderData || debounced !== query;
+
+  let status: string;
+  if (query.length < MIN_SEARCH_CHARS) status = 'Keep typing to search your pages.';
+  else if (search.isError) status = '';
+  else if (!data || stale) status = 'Searching…';
+  else if (data.total === 0) status = `No pages mention “${debounced}”.`;
+  else if (data.total > data.results.length) status = `${data.total} entries · showing the latest ${data.results.length}`;
+  else status = plural(data.total, 'entry', 'entries');
+
+  return (
+    <View style={{ gap: 10 }}>
+      {search.isError && !stale ? (
+        <FieldError>Couldn’t search just now. Check your connection and try again.</FieldError>
+      ) : (
+        <Text style={styles.status} accessibilityLiveRegion="polite" aria-live="polite">
+          {status}
+        </Text>
+      )}
+      {query.length >= MIN_SEARCH_CHARS &&
+        data?.results.map((r) => (
+          <EntryCard
+            key={r.id}
+            id={r.id}
+            title={`${formatShortDate(r.localDate)} · Entry #${r.number}`}
+            mood={r.mood}
+            justListen={r.justListen}
+            dim={stale}>
+            <Text style={styles.excerpt} numberOfLines={4}>
+              {r.snippet.map((part, i) =>
+                part.match ? (
+                  <RNText key={i} style={styles.match}>
+                    {part.text}
+                  </RNText>
+                ) : (
+                  part.text
+                ),
+              )}
+            </Text>
+          </EntryCard>
+        ))}
+    </View>
+  );
+}
+
+// The month calendar, the month's moods and On this day.
+function Browse({ today }: { today: LocalDate }) {
+  const router = useRouter();
+  const [offset, setOffset] = useState(0); // months before today's
+  const [selected, setSelected] = useState<LocalDate | null>(null);
+  const t = parseLocalDate(today);
+  const first = new Date(t.getFullYear(), t.getMonth() + offset, 1);
+  const year = first.getFullYear();
+  const month = first.getMonth();
+  const monthName = formatMonth(year, month);
+  const monthQuery = useMonthEntries(toLocalDate(first));
+  const onThisDay = useOnThisDay().data;
+  const entries = monthQuery.data;
+
+  const byDate = useMemo(() => {
+    const map = new Map<LocalDate, CalendarEntry[]>();
+    for (const e of entries ?? []) map.set(e.localDate, [...(map.get(e.localDate) ?? []), e]);
+    return map;
+  }, [entries]);
+
+  const cells = monthGrid(year, month).map((day) => {
+    if (day === null) return null;
+    const date = toLocalDate(new Date(year, month, day));
+    const list = byDate.get(date) ?? [];
+    // Several entries in a day: the latest mood Coach read.
+    const mood = list.reduce<Mood | null>((m, e) => e.mood ?? m, null);
+    return { day, date, list, mood, future: date > today, isToday: date === today };
+  });
+  const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => {
+    const week = cells.slice(w * 7, w * 7 + 7);
+    return [...week, ...Array<null>(7 - week.length).fill(null)];
+  });
+  const counts = Object.fromEntries(MOOD_ORDER.map((m) => [m, cells.filter((c) => c?.mood === m).length])) as Record<Mood, number>;
+  const selectedEntries = selected ? (byDate.get(selected) ?? []) : [];
+
+  const shift = (delta: number) => {
+    setOffset((o) => o + delta);
+    setSelected(null);
+  };
+  const openDay = (date: LocalDate, list: CalendarEntry[]) => {
+    if (list.length === 1) router.push({ pathname: '/entry/[id]', params: { id: list[0].id } });
+    else if (list.length > 1) setSelected((s) => (s === date ? null : date));
+  };
+
+  return (
+    <>
       <Card style={styles.calendar}>
         <View style={styles.calendarHeader}>
           <IconButton icon="chevronLeft" variant="bare" accessibilityLabel="Previous month" onPress={() => shift(-1)} />
           <Text style={styles.h2} accessibilityRole="header">
-            {formatMonth(month.year, month.month)}
+            {monthName}
           </Text>
           <IconButton
             icon="chevronRight"
             variant="bare"
             accessibilityLabel="Next month"
-            disabled={atCurrentMonth}
-            style={atCurrentMonth && { opacity: 0.3 }}
+            disabled={offset === 0}
+            style={offset === 0 && { opacity: 0.3 }}
             onPress={() => shift(1)}
           />
         </View>
@@ -87,28 +183,69 @@ export default function JournalScreen() {
         </View>
         {weeks.map((week, w) => (
           <View key={w} style={styles.week}>
-            {week.map((c, i) =>
-              c === null ? (
-                <View key={i} style={styles.cell} />
-              ) : (
-                <View
+            {week.map((c, i) => {
+              if (c === null) return <View key={i} style={styles.cell} />;
+              const written = c.list.length > 0;
+              const state = c.mood ? MOODS[c.mood].label : written ? 'written' : c.future ? 'upcoming' : 'no entry';
+              return (
+                <Pressable
                   key={i}
-                  style={[styles.cell, styles.day, c.mood ? { backgroundColor: MOODS[c.mood].color } : !c.future && styles.noEntry]}
-                  accessibilityLabel={`${c.day} ${formatMonth(month.year, month.month)}: ${c.mood ? MOODS[c.mood].label : c.future ? 'upcoming' : 'no entry'}`}>
-                  {c.isToday && <View style={styles.todayRing} />}
-                  <Text style={[styles.dayText, c.future && { color: colors.faint }, !c.mood && !c.future && { color: colors.muted }]}>
+                  disabled={!written}
+                  onPress={() => openDay(c.date, c.list)}
+                  accessibilityRole={written ? 'button' : undefined}
+                  aria-selected={selected === c.date}
+                  accessibilityLabel={`${c.day} ${monthName}: ${state}${c.list.length > 1 ? `, ${c.list.length} entries` : ''}`}
+                  style={({ pressed }) => [
+                    styles.cell,
+                    styles.day,
+                    c.mood
+                      ? { backgroundColor: MOODS[c.mood].color }
+                      : written
+                        ? styles.written
+                        : !c.future && entries && styles.noEntry,
+                    pressed && { opacity: 0.7 },
+                  ]}>
+                  {(c.isToday || selected === c.date) && (
+                    <View style={[styles.ring, selected === c.date && { borderColor: colors.primary }]} />
+                  )}
+                  <Text style={[styles.dayText, c.future && { color: colors.faint }, !written && !c.future && { color: colors.muted }]}>
                     {c.day}
                   </Text>
-                </View>
-              ),
-            )}
+                </Pressable>
+              );
+            })}
           </View>
         ))}
+        {monthQuery.isError && (
+          <View style={{ gap: 8, marginTop: 6 }}>
+            <FieldError>Couldn’t load this month. Check your connection and try again.</FieldError>
+            <Button onPress={() => monthQuery.refetch()}>Try again</Button>
+          </View>
+        )}
       </Card>
+
+      {selected && selectedEntries.length > 1 && (
+        <View style={{ gap: 10 }}>
+          <Text style={styles.h2} accessibilityRole="header">
+            {formatLongDate(selected)} · {plural(selectedEntries.length, 'entry', 'entries')}
+          </Text>
+          {selectedEntries.map((e) => (
+            <EntryCard key={e.id} id={e.id} title={`Entry #${e.number}`} mood={e.mood} justListen={e.justListen}>
+              {e.excerpt ? (
+                <Text style={styles.excerpt} numberOfLines={2}>
+                  {e.excerpt}
+                </Text>
+              ) : (
+                <Text style={styles.waiting}>{waitingText(e)}</Text>
+              )}
+            </EntryCard>
+          ))}
+        </View>
+      )}
 
       <View style={styles.summary}>
         {MOOD_ORDER.map((m) => (
-          <View key={m} style={styles.summaryCard} accessibilityLabel={`${MOODS[m].label}: ${counts[m]} days`}>
+          <View key={m} style={styles.summaryCard} accessibilityLabel={`${MOODS[m].label}: ${plural(counts[m], 'day')}`}>
             <View style={[styles.summaryDot, { backgroundColor: MOODS[m].color }]} />
             <Text style={styles.summaryCount}>{counts[m]}</Text>
             <Text style={styles.summaryName}>{MOODS[m].label}</Text>
@@ -116,24 +253,51 @@ export default function JournalScreen() {
         ))}
       </View>
 
-      <Link href={{ pathname: '/entry/[id]', params: { id: flashback.id } }} asChild>
-        <Pressable style={styles.flashback}>
-          <Text style={styles.flashbackEyebrow}>On this day · {formatShortDate(flashback.localDate)}</Text>
-          <Text style={styles.flashbackText}>{flashback.transcript}</Text>
-          {todayMood && (
-            <Text style={styles.flashbackMood}>
-              {MOODS[flashback.mood].label} then — {MOODS[todayMood].label} today
-            </Text>
-          )}
-        </Pressable>
-      </Link>
-    </Screen>
+      {onThisDay && <OnThisDayCard entry={onThisDay} />}
+    </>
+  );
+}
+
+function waitingText(e: CalendarEntry): string {
+  if (e.status === 'processing') return 'Coach is reading it…';
+  if (e.status === 'failed') return 'Coach couldn’t read it.';
+  return 'Coach hasn’t read it yet.';
+}
+
+function EntryCard({
+  id,
+  title,
+  mood,
+  justListen,
+  dim = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  mood: Mood | null;
+  justListen: boolean;
+  dim?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link href={{ pathname: '/entry/[id]', params: { id } }} asChild>
+      <Pressable accessibilityRole="link" style={({ pressed }) => [dim && { opacity: 0.5 }, pressed && { opacity: 0.75 }]}>
+        <Card style={{ gap: 8 }}>
+          <View style={styles.between}>
+            <Text style={styles.cardTitle}>{title}</Text>
+            {mood ? <MoodTag mood={mood} size="sm" /> : justListen ? <JustListenTag /> : null}
+          </View>
+          {children}
+        </Card>
+      </Pressable>
+    </Link>
   );
 }
 
 const styles = StyleSheet.create({
   h1: { fontFamily: fonts.bold, fontSize: 28, letterSpacing: em(28, -0.02) },
   h2: { fontFamily: fonts.bold, fontSize: 16 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
 
   search: {
     flexDirection: 'row',
@@ -147,6 +311,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
   },
   searchInput: { flex: 1, minWidth: 0, height: '100%', fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  clear: { width: 36, height: 36, marginRight: -8 },
+
+  status: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
+  cardTitle: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
+  excerpt: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 27.5, color: colors.handInk },
+  // A highlighter stroke over the matched words.
+  match: { backgroundColor: colors.yellow },
+  waiting: { fontSize: 15, lineHeight: 21, color: colors.inkSoft },
 
   calendar: { paddingTop: 14, paddingHorizontal: 14, paddingBottom: 16, gap: 6 },
   calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
@@ -155,9 +327,11 @@ const styles = StyleSheet.create({
   weekday: { fontFamily: fonts.bold, fontSize: 11, color: colors.muted },
   day: { height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   noEntry: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.dashed },
+  // Saved, but Coach hasn't read a mood yet.
+  written: { backgroundColor: colors.divider },
   dayText: { fontFamily: fonts.bold, fontSize: 13 },
   // Ink ring 2pt outside the day, with a white gap, like the design's double box-shadow.
-  todayRing: { position: 'absolute', top: -4, bottom: -4, left: -4, right: -4, borderRadius: 22, borderWidth: 2, borderColor: colors.ink },
+  ring: { position: 'absolute', top: -4, bottom: -4, left: -4, right: -4, borderRadius: 22, borderWidth: 2, borderColor: colors.ink },
 
   summary: { flexDirection: 'row', gap: 8 },
   summaryCard: {
@@ -174,9 +348,4 @@ const styles = StyleSheet.create({
   summaryDot: { width: 14, height: 14, borderRadius: 7 },
   summaryCount: { fontFamily: fonts.extrabold, fontSize: 16 },
   summaryName: { fontFamily: fonts.semibold, fontSize: 11, color: colors.muted },
-
-  flashback: { backgroundColor: colors.navy, borderRadius: radii.xl, padding: 16, gap: 8 },
-  flashbackEyebrow: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: em(12, 0.06), textTransform: 'uppercase', color: colors.primaryBar },
-  flashbackText: { fontFamily: fonts.hand, fontSize: 23, lineHeight: 29, color: '#FFFFFF' },
-  flashbackMood: { fontFamily: fonts.semibold, fontSize: 13, color: colors.yellow },
 });

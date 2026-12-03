@@ -1,0 +1,11 @@
+{
+  // The pure-logic tests in src/lib (progress-rules.test.ts…) run under plain Node from the repo
+  // root (`npm test`), so they're checked with Node's types, apart from the app.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/lib/**/*.test.ts"],
+  "exclude": []
+}

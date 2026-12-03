@@ -12,7 +12,6 @@ import { FieldError } from '@/components/form';
 import { Screen } from '@/components/screen';
 import { Eyebrow, MoodTag, NoteTag } from '@/components/tags';
 import { Text } from '@/components/text';
-import { entries } from '@/data/mock';
 import { personaName } from '@/data/personas';
 import type { Entry, EntryPage } from '@/data/types';
 import { coachErrorMessage, useSaveToVault, useStartCoaching, useSwitchToJustListen } from '@/lib/coach';
@@ -31,12 +30,7 @@ export default function EntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  // Saved entries have UUIDs. The design's sample entries (still linked from Journal and
-  // Progress until Phase 5) don't.
-  if (UUID.test(id)) return <SavedEntryScreen id={id} back={back} />;
-
-  const entry = entries[id];
-  if (!entry) {
+  if (!UUID.test(id)) {
     return (
       <Screen>
         <IconButton icon="chevronLeft" accessibilityLabel="Back" onPress={back} />
@@ -44,7 +38,7 @@ export default function EntryScreen() {
       </Screen>
     );
   }
-  return <Feedback entry={entry} back={back} onSave={() => router.navigate('/progress')} />;
+  return <SavedEntryScreen id={id} back={back} />;
 }
 
 // The design's feedback layout. `children` go between Coach's reply and the page.

@@ -4,12 +4,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/buttons';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { OnThisDayRow } from '@/components/on-this-day';
 import { Screen } from '@/components/screen';
-import { MoodTag } from '@/components/tags';
+import { JustListenTag, MoodTag } from '@/components/tags';
 import { Text } from '@/components/text';
 import type { EntrySummary, Streak, WeekDayState } from '@/data/types';
 import { formatLongDate, greeting, relativeDay, toLocalDate } from '@/lib/dates';
 import { useLatestEntry, useShufflePrompt, useStreak, useTodayPrompt } from '@/lib/entries';
+import { useOnThisDay } from '@/lib/journal';
 import { useProfile } from '@/lib/profile';
 import { plural } from '@/lib/text';
 import { colors, em, fonts, radii } from '@/theme/tokens';
@@ -19,7 +21,6 @@ const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 // Shown until the first load (a few hundred ms); never mistaken for real data.
 const NO_STREAK: Streak = { days: 0, writtenToday: false, week: Array<WeekDayState>(7).fill('empty'), today: toLocalDate(new Date()) };
 
-// "On this day" comes back with the journal queries in Phase 5 (hidden without an entry from a year ago).
 export default function TodayScreen() {
   const router = useRouter();
   const profile = useProfile();
@@ -27,6 +28,7 @@ export default function TodayScreen() {
   const prompt = useTodayPrompt();
   const shuffle = useShufflePrompt();
   const latest = useLatestEntry();
+  const onThisDay = useOnThisDay().data;
   if (!profile) return null;
 
   const streak = streakQuery.data ?? NO_STREAK;
@@ -66,6 +68,8 @@ export default function TodayScreen() {
       </View>
 
       {latest.data && <LatestEntryCard entry={latest.data} today={streak.today} />}
+
+      {onThisDay && <OnThisDayRow entry={onThisDay} />}
     </Screen>
   );
 }
@@ -123,9 +127,7 @@ function LatestEntryCard({ entry, today }: { entry: EntrySummary; today: string 
             {entry.mood ? (
               <MoodTag mood={entry.mood} size="sm" />
             ) : entry.justListen ? (
-              <View style={styles.jlTag}>
-                <Text style={styles.jlTagText}>Just Listen</Text>
-              </View>
+              <JustListenTag />
             ) : null}
           </View>
           {coached ? (
@@ -175,6 +177,4 @@ const styles = StyleSheet.create({
   waiting: { fontSize: 15, lineHeight: 21, color: colors.inkSoft },
   excerpt: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 27.5, color: colors.handInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
-  jlTag: { borderRadius: radii.pill, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: colors.navy },
-  jlTagText: { fontFamily: fonts.bold, fontSize: 12, color: '#FFFFFF' },
 });

@@ -12,6 +12,10 @@ export const entryKeys = {
   latest: (uid: string | undefined) => ['latest-entry', uid] as const,
   stats: (uid: string | undefined) => ['stats', uid] as const,
   entry: (id: string) => ['entry', id] as const,
+  progress: (uid: string | undefined) => ['progress', uid] as const,
+  month: (uid: string | undefined, month: string) => ['month', uid, month] as const,
+  search: (uid: string | undefined, query: string) => ['search', uid, query] as const,
+  onThisDay: (uid: string | undefined) => ['on-this-day', uid] as const,
 };
 
 export function useStreak() {
@@ -229,14 +233,21 @@ export function useSavedEntry(id: string) {
   });
 }
 
-// After a new entry is saved: the streak, Today's latest entry and the totals all change.
+// After an entry is saved, coached or switched to Just Listen: the streak, Today's cards, the
+// totals, Progress and the Journal (every month and search) can all change.
 export function useEntrySaved() {
   const uid = useUserId();
   const queryClient = useQueryClient();
   return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: entryKeys.streak(uid) }),
-      queryClient.invalidateQueries({ queryKey: entryKeys.latest(uid) }),
-      queryClient.invalidateQueries({ queryKey: entryKeys.stats(uid) }),
-    ]);
+    Promise.all(
+      [
+        entryKeys.streak(uid),
+        entryKeys.latest(uid),
+        entryKeys.stats(uid),
+        entryKeys.progress(uid),
+        entryKeys.onThisDay(uid),
+        ['month', uid],
+        ['search', uid],
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
 }

@@ -12,6 +12,9 @@ export function Screen({ children, gap = 16 }: { children: ReactNode; gap?: numb
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, gap }]}
+        // Taps on links and buttons work while the keyboard is up (Journal search results).
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
