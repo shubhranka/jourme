@@ -1,5 +1,9 @@
+// Same rule as the coach's metrics (supabase/functions/_shared/coach/metrics.ts), which fills
+// entries.word_count: runs of letters or digits, so a dash or an emoji isn't a word.
+const WORD = /[\p{L}\p{N}]+(?:[’'][\p{L}]+)*/gu;
+
 export function countWords(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length;
+  return text.match(WORD)?.length ?? 0;
 }
 
 // "9,860"

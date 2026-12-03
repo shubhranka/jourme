@@ -8,6 +8,7 @@ import { FieldError, TextField } from '@/components/form';
 import { GoogleButton } from '@/components/google-button';
 import { Text } from '@/components/text';
 import { authErrorMessage, sendCode, signInWithGoogle, signOut, useAuth, verifyCode } from '@/lib/auth';
+import { useBottomInset } from '@/lib/keyboard';
 import { useProfileQuery } from '@/lib/profile';
 import { colors, em, fonts, gutter, radii } from '@/theme/tokens';
 
@@ -21,12 +22,13 @@ const LOCAL_SUPABASE = /\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env.EXPO_
 // Also the app's gate: shown signed in while the profile loads (or fails to).
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const { session } = useAuth();
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.root}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 56, paddingBottom: bottomInset + 24 }]}
         keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
           <View style={styles.mark} accessible={false}>

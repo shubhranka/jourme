@@ -8,6 +8,7 @@ import { FieldError } from '@/components/form';
 import { FIELD_COPY, GoalField, LanguageField, NameField, NudgeTimeField } from '@/components/profile-fields';
 import { Text } from '@/components/text';
 import type { Profile } from '@/data/types';
+import { useBottomInset } from '@/lib/keyboard';
 import { saveErrorMessage, useProfile, useUpdateProfile } from '@/lib/profile';
 import { colors, em, fonts, gutter } from '@/theme/tokens';
 
@@ -34,6 +35,7 @@ export default function EditSettingScreen() {
 function Editor({ field, initial }: { field: Field; initial: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const update = useUpdateProfile();
   const [value, setValue] = useState(initial);
   const copy = FIELD_COPY[field];
@@ -70,7 +72,7 @@ function Editor({ field, initial }: { field: Field; initial: string }) {
         {field === 'nudge' && <NudgeTimeField value={value} onChange={setValue} />}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.footer, { paddingBottom: bottomInset + 16 }]}>
         <FieldError>{update.error ? saveErrorMessage(update.error) : null}</FieldError>
         <Button onPress={save} disabled={value.trim() === '' || update.isPending}>
           {update.isPending ? 'Saving…' : 'Save'}

@@ -16,6 +16,7 @@ import {
 import { Text } from '@/components/text';
 import type { Persona } from '@/data/types';
 import { signOut, suggestedName, useAuth } from '@/lib/auth';
+import { useBottomInset } from '@/lib/keyboard';
 import { saveErrorMessage, useCreateProfile, useDeviceTimeZone } from '@/lib/profile';
 import { colors, em, fonts, gutter, radii } from '@/theme/tokens';
 
@@ -25,6 +26,7 @@ const STEPS: ProfileField[] = ['name', 'language', 'goal', 'persona', 'nudge'];
 // Camera and notification permissions are asked for when those features first need them.
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const { session } = useAuth();
   const timezone = useDeviceTimeZone();
   const create = useCreateProfile();
@@ -97,7 +99,7 @@ export default function OnboardingScreen() {
         {field === 'nudge' && <NudgeTimeField value={nudgeTime} onChange={setNudgeTime} />}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.footer, { paddingBottom: bottomInset + 16 }]}>
         <FieldError>{create.error ? saveErrorMessage(create.error) : null}</FieldError>
         <Button onPress={next} disabled={!filled[field] || create.isPending}>
           {!last ? 'Continue' : create.isPending ? 'Setting up…' : 'Start writing'}
