@@ -18,10 +18,12 @@ export function toLocalDate(date: Date): LocalDate {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-// "Tuesday, 27 October"
-export function formatLongDate(date: LocalDate): string {
+// "Tuesday, 27 October", with the year when it isn't this year ("Wednesday, 3 December 2025"):
+// On this day, search and earlier months reach old entries.
+export function formatLongDate(date: LocalDate, thisYear = new Date().getFullYear()): string {
   const d = parseLocalDate(date);
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const year = d.getFullYear() === thisYear ? '' : ` ${d.getFullYear()}`;
+  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${year}`;
 }
 
 // "27 Oct 2025"

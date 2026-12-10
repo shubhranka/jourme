@@ -71,7 +71,7 @@ function ScoreCard({ weeks }: { weeks: WeekScore[] }) {
       <View style={{ flexShrink: 1, gap: 2 }}>
         <Text style={styles.label}>Native-like score</Text>
         <Text style={styles.score}>
-          {trend ? trend.score : '—'}
+          {trend ? trend.score : <Text style={styles.noScore}>–</Text>}
           <Text style={styles.outOf}>/100</Text>
         </Text>
         <Text style={[styles.gain, !rising && { color: colors.muted }]}>{note}</Text>
@@ -164,6 +164,8 @@ const styles = StyleSheet.create({
   scoreCard: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
   score: { fontFamily: fonts.extrabold, fontSize: 44, lineHeight: 46, letterSpacing: em(44, -0.03) },
   outOf: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 0, color: colors.muted },
+  // An em dash in the 44pt extra-bold face is a heavy bar; a light grey en dash reads as "no score yet".
+  noScore: { fontFamily: fonts.medium, color: colors.dashed },
   gain: { fontFamily: fonts.bold, fontSize: 13, color: colors.success },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR_MAX },
   bar: { width: 12, borderRadius: 4 },
