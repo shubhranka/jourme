@@ -211,7 +211,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "clear_push_token":
+            "account_photo_paths":
+{ Args: { "p_limit"?: number,"p_user_id": string }; Returns: string[]
+                           },
+"clear_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
 "coach_claim":

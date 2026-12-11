@@ -7,7 +7,16 @@ import { Button } from '@/components/buttons';
 import { FieldError, TextField } from '@/components/form';
 import { GoogleButton } from '@/components/google-button';
 import { Text } from '@/components/text';
-import { authErrorMessage, sendCode, signInWithGoogle, signOut, useAuth, verifyCode } from '@/lib/auth';
+import {
+  authErrorMessage,
+  clearSignedOutNotice,
+  peekSignedOutNotice,
+  sendCode,
+  signInWithGoogle,
+  signOut,
+  useAuth,
+  verifyCode,
+} from '@/lib/auth';
 import { useBottomInset } from '@/lib/keyboard';
 import { useProfileQuery } from '@/lib/profile';
 import { colors, em, fonts, gutter, radii } from '@/theme/tokens';
@@ -39,9 +48,22 @@ export default function SignInScreen() {
           </Text>
           <RNText style={styles.tagline}>Write on paper. Get coached in English.</RNText>
         </View>
+        {!session && <DeletedNotice />}
         {session ? <ProfileGate userId={session.user.id} /> : <SignInForm />}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+// Once, right after the account was deleted.
+function DeletedNotice() {
+  const [notice] = useState(peekSignedOutNotice);
+  useEffect(clearSignedOutNotice, []);
+  if (!notice) return null;
+  return (
+    <View style={styles.notice} accessibilityRole="alert">
+      <Text style={styles.noticeText}>{notice}</Text>
+    </View>
   );
 }
 
@@ -228,6 +250,8 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 21, color: colors.inkSoft },
   bodyStrong: { fontFamily: fonts.semibold, color: colors.ink },
   note: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  notice: { padding: 14, borderRadius: radii.lg, backgroundColor: colors.successSoft },
+  noticeText: { fontSize: 14, lineHeight: 20, color: colors.success, textAlign: 'center' },
   devNote: { fontSize: 12, lineHeight: 17, color: colors.faint },
   code: { height: 60, fontFamily: fonts.bold, fontSize: 28, letterSpacing: 10, textAlign: 'center' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },

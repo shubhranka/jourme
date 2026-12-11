@@ -62,14 +62,21 @@ export default function YouScreen() {
       </View>
       <FieldError>{update.error ? saveErrorMessage(update.error) : null}</FieldError>
 
-      <Pressable onPress={() => signOut()} accessibilityRole="button" style={styles.account}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.rowLabel}>Sign out</Text>
-          <Text style={styles.rowHint} numberOfLines={1}>
-            {session?.user.email}
-          </Text>
-        </View>
-      </Pressable>
+      <View style={styles.settings}>
+        <Pressable onPress={() => signOut()} accessibilityRole="button" style={styles.account}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.rowLabel}>Sign out</Text>
+            <Text style={styles.rowHint} numberOfLines={1}>
+              {session?.user.email}
+            </Text>
+          </View>
+        </Pressable>
+        <Link href="/settings/delete" asChild>
+          <Pressable accessibilityRole="button" style={styles.deleteRow}>
+            <Text style={[styles.rowLabel, { color: colors.strike }]}>Delete account</Text>
+          </Pressable>
+        </Link>
+      </View>
     </Screen>
   );
 }
@@ -105,6 +112,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
+  // One style object: Link asChild throws on a style array.
+  deleteRow: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
   rowLabel: { fontFamily: fonts.semibold, fontSize: 15 },
   rowValue: { flexShrink: 1, fontSize: 15, color: colors.muted },
   rowHint: { fontSize: 12, color: colors.muted },
@@ -114,9 +123,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.xl,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
 });

@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -8,9 +9,12 @@ import { CheckRow, FieldError } from '@/components/form';
 import { FIELD_COPY, GoalField, LanguageField, NameField, NudgeTimeField } from '@/components/profile-fields';
 import { Text } from '@/components/text';
 import type { Profile } from '@/data/types';
+import { accountErrorMessage, deleteAccount, useAuth } from '@/lib/auth';
+import { useProfileStats } from '@/lib/entries';
 import { useBottomInset } from '@/lib/keyboard';
 import { askNudgePermission, openNotificationSettings, useNudgePermission } from '@/lib/notifications';
 import { nudgeIsOn, saveErrorMessage, useProfile, useUpdateProfile } from '@/lib/profile';
+import { plural } from '@/lib/text';
 import { colors, em, fonts, gutter, radii } from '@/theme/tokens';
 
 // Settings edited in this sheet, keyed by the URL segment (/settings/goal). Persona and the
@@ -30,6 +34,7 @@ export default function EditSettingScreen() {
   const profile = useProfile();
   if (!profile) return null;
   if (field === 'nudge') return <NudgeEditor profile={profile} />;
+  if (field === 'delete') return <DeleteAccount />;
   if (!isTextField(field)) return null;
   return <TextEditor field={field} initial={profile[TEXT_FIELDS[field]]} />;
 }
@@ -137,6 +142,38 @@ function NudgeEditor({ profile }: { profile: Profile }) {
   );
 }
 
+// Everything goes, for good (the App Store requires this to be in the app). The writer ticks a box
+// first, so a stray tap can't do it. On success the session ends and the gate shows sign-in,
+// which says the account was deleted.
+function DeleteAccount() {
+  const close = useClose();
+  const { session } = useAuth();
+  const stats = useProfileStats().data;
+  const [sure, setSure] = useState(false);
+  const remove = useMutation({ mutationFn: deleteAccount });
+
+  const what = stats ? `your ${plural(stats.entryCount, 'entry', 'entries')}` : 'your entries';
+  return (
+    <Sheet
+      title="Delete account"
+      hint={`This deletes ${what} and their page photos, Coach’s feedback, your progress and your settings. It can’t be undone.`}
+      error={remove.error ? accountErrorMessage(remove.error) : null}
+      saveLabel={remove.isPending ? 'Deleting…' : 'Delete account'}
+      canSave={sure && !remove.isPending}
+      onSave={() => remove.mutate()}
+      onClose={close}
+      closeLabel="Close without deleting"
+      danger>
+      <View style={styles.card}>
+        <CheckRow label="Yes, delete my journal for good" checked={sure} onPress={() => setSure(!sure)} />
+      </View>
+      {session?.user.email ? (
+        <Text style={styles.hint}>Signing in again with {session.user.email} starts a new, empty journal.</Text>
+      ) : null}
+    </Sheet>
+  );
+}
+
 function Sheet({
   title,
   hint,
@@ -145,6 +182,8 @@ function Sheet({
   canSave,
   onSave,
   onClose,
+  closeLabel = 'Close without saving',
+  danger = false,
   children,
 }: {
   title: string;
@@ -154,6 +193,8 @@ function Sheet({
   canSave: boolean;
   onSave: () => void;
   onClose: () => void;
+  closeLabel?: string;
+  danger?: boolean;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -167,7 +208,7 @@ function Sheet({
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <IconButton icon="close" accessibilityLabel="Close without saving" onPress={onClose} />
+        <IconButton icon="close" accessibilityLabel={closeLabel} onPress={onClose} />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -177,7 +218,7 @@ function Sheet({
 
       <View style={[styles.footer, { paddingBottom: bottomInset + 16 }]}>
         <FieldError>{error}</FieldError>
-        <Button onPress={onSave} disabled={!canSave}>
+        <Button onPress={onSave} disabled={!canSave} variant={danger ? 'danger' : 'ink'}>
           {saveLabel}
         </Button>
       </View>

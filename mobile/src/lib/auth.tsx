@@ -1,4 +1,4 @@
-import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
+import { FunctionsFetchError, isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
@@ -55,6 +55,37 @@ export async function signOut(): Promise<void> {
   await forgetDevice();
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
+}
+
+export class AccountError extends Error {
+  constructor(readonly code: 'network' | 'server') {
+    super(code);
+  }
+}
+
+// What the sign-in screen says once, after the account was deleted.
+let signedOutNotice: string | null = null;
+export const peekSignedOutNotice = () => signedOutNotice;
+export const clearSignedOutNotice = () => {
+  signedOutNotice = null;
+};
+
+// Deletes the account and everything in it, for good (the delete-account function: photos, then
+// the user, whose rows all cascade), then forgets the session on this device. Safe to retry: the
+// function carries on where a failed try stopped.
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+  if (error) throw new AccountError(error instanceof FunctionsFetchError ? 'network' : 'server');
+  signedOutNotice = 'Your account and journal were deleted.';
+  // The user is gone, so the server's logout answers 404, which supabase-js ignores. Only a
+  // network error keeps the session here; try once more rather than land in onboarding with it.
+  const { error: e } = await supabase.auth.signOut({ scope: 'local' });
+  if (e) await supabase.auth.signOut({ scope: 'local' });
+}
+
+export function accountErrorMessage(error: unknown): string {
+  if (error instanceof AccountError && error.code === 'network') return 'Couldn’t reach Jourme. Check your connection and try again.';
+  return 'Couldn’t delete your account. Please try again.';
 }
 
 // Google sign-in, in a browser sheet on iOS and Android and as a full-page redirect on web.

@@ -30,7 +30,7 @@ export function IconButton({ icon, variant = 'light', iconSize = 20, strokeWidth
 
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode;
-  variant?: 'ink' | 'white' | 'outline' | 'yellow';
+  variant?: 'ink' | 'white' | 'outline' | 'yellow' | 'danger';
   style?: StyleProp<ViewStyle>;
 };
 
@@ -41,7 +41,7 @@ export function Button({ children, variant = 'ink', style, ...props }: ButtonPro
       {...props}
       style={({ pressed }) => [styles.button, buttonVariants[variant], pressed && styles.pressed, props.disabled && styles.disabled, style]}>
       {typeof children === 'string' ? (
-        <Text style={[styles.buttonLabel, { color: variant === 'ink' || variant === 'outline' ? '#FFFFFF' : colors.ink }]}>
+        <Text style={[styles.buttonLabel, { color: variant === 'ink' || variant === 'outline' || variant === 'danger' ? '#FFFFFF' : colors.ink }]}>
           {children}
         </Text>
       ) : (
@@ -75,4 +75,6 @@ const buttonVariants = StyleSheet.create({
   white: { backgroundColor: colors.surface },
   outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primaryLine },
   yellow: { backgroundColor: colors.yellow },
+  // Only for what can't be undone (deleting the account).
+  danger: { backgroundColor: colors.strike },
 });
