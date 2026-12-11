@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { useNudgeTaps, usePushRegistration } from '@/lib/notifications';
 import { useProfileQuery, useTimezoneSync } from '@/lib/profile';
 import { queryClient } from '@/lib/query';
+import { useUploadQueueRunner } from '@/lib/upload-queue';
 import { colors } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
@@ -66,6 +67,8 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const inApp = known && !!profile;
   usePushRegistration(inApp ? session.user.id : undefined, profile?.pushToken);
   useNudgeTaps(booted && inApp);
+  // Pages kept on the phone upload while signed in as the account that wrote them.
+  useUploadQueueRunner(inApp ? session.user.id : undefined);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
