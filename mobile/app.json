@@ -67,7 +67,8 @@
           "cameraPermission": "Jourme uses the camera to scan the pages of your notebook.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
