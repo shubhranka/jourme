@@ -9,7 +9,11 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://pvimozfewhwbqglfgitk.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HP7J4tU3QAFwq-oMpVj6ag_gTFw15Qe"
+      }
     },
     "production": {
       "autoIncrement": true
