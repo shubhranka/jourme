@@ -152,6 +152,8 @@ export type Profile = {
   name: string;
   persona: Persona;
   nudgeTime: string; // HH:mm, in `timezone`
+  nudgeEnabled: boolean;
+  pushToken?: string | null; // the device nudges go to; set by the app's registration, not edited
   nativeLanguage: string;
   learningGoal: string;
   offerJustListen: boolean;

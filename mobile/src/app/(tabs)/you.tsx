@@ -1,15 +1,15 @@
 import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { FieldError } from '@/components/form';
-import { Icon } from '@/components/icon';
+import { CheckRow, FieldError } from '@/components/form';
 import { PersonaField } from '@/components/profile-fields';
 import { Screen } from '@/components/screen';
 import { Eyebrow } from '@/components/tags';
 import { Text } from '@/components/text';
 import { signOut, useAuth } from '@/lib/auth';
 import { useProfileStats } from '@/lib/entries';
-import { saveErrorMessage, useProfile, useUpdateProfile } from '@/lib/profile';
+import { useNudgePermission } from '@/lib/notifications';
+import { nudgeIsOn, saveErrorMessage, useProfile, useUpdateProfile } from '@/lib/profile';
 import { formatCount, formatTime12h, plural } from '@/lib/text';
 import { colors, em, fonts, radii } from '@/theme/tokens';
 
@@ -18,6 +18,7 @@ export default function YouScreen() {
   const { session } = useAuth();
   const update = useUpdateProfile();
   const stats = useProfileStats().data;
+  const permission = useNudgePermission();
   if (!profile) return null;
 
   return (
@@ -49,23 +50,15 @@ export default function YouScreen() {
       </View>
 
       <View style={styles.settings}>
-        <SettingRow label="Daily nudge" value={formatTime12h(profile.nudgeTime)} href="/settings/nudge" />
+        <SettingRow label="Daily nudge" value={nudgeIsOn(profile, permission) ? formatTime12h(profile.nudgeTime) : 'Off'} href="/settings/nudge" />
         <SettingRow label="Native language" value={profile.nativeLanguage} href="/settings/language" />
         <SettingRow label="Learning goal" value={profile.learningGoal} href="/settings/goal" />
-        <Pressable
+        <CheckRow
+          label="Ask about Just Listen"
+          hint="Offer it when an entry feels heavy"
+          checked={profile.offerJustListen}
           onPress={() => update.mutate({ offerJustListen: !profile.offerJustListen })}
-          accessibilityRole="checkbox"
-          accessibilityLabel="Ask about Just Listen. Offer it when an entry feels heavy"
-          aria-checked={profile.offerJustListen}
-          style={styles.toggleRow}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.rowLabel}>Ask about Just Listen</Text>
-            <Text style={styles.rowHint}>Offer it when an entry feels heavy</Text>
-          </View>
-          <View style={[styles.checkbox, profile.offerJustListen && styles.checkboxOn]}>
-            {profile.offerJustListen && <Icon name="check" size={16} strokeWidth={2.6} color="#FFFFFF" />}
-          </View>
-        </Pressable>
+        />
       </View>
       <FieldError>{update.error ? saveErrorMessage(update.error) : null}</FieldError>
 
@@ -115,17 +108,6 @@ const styles = StyleSheet.create({
   rowLabel: { fontFamily: fonts.semibold, fontSize: 15 },
   rowValue: { flexShrink: 1, fontSize: 15, color: colors.muted },
   rowHint: { fontSize: 12, color: colors.muted },
-  toggleRow: { minHeight: 60, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: colors.faint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxOn: { borderWidth: 0, backgroundColor: colors.primary },
   account: {
     minHeight: 60,
     paddingVertical: 8,

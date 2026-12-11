@@ -17,13 +17,15 @@ import { Text } from '@/components/text';
 import type { Persona } from '@/data/types';
 import { signOut, suggestedName, useAuth } from '@/lib/auth';
 import { useBottomInset } from '@/lib/keyboard';
+import { askNudgePermission } from '@/lib/notifications';
 import { saveErrorMessage, useCreateProfile, useDeviceTimeZone } from '@/lib/profile';
 import { colors, em, fonts, gutter, radii } from '@/theme/tokens';
 
 const STEPS: ProfileField[] = ['name', 'language', 'goal', 'persona', 'nudge'];
 
 // First run after sign-in. Creating the profile opens the app (see the gate in _layout.tsx).
-// Camera and notification permissions are asked for when those features first need them.
+// Notification permission is asked for after the nudge question, which says what it's for; the
+// camera when Scan first opens.
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const bottomInset = useBottomInset();
@@ -37,6 +39,7 @@ export default function OnboardingScreen() {
   const [learningGoal, setLearningGoal] = useState('');
   const [persona, setPersona] = useState<Persona>('cheerleader');
   const [nudgeTime, setNudgeTime] = useState('21:30');
+  const [asking, setAsking] = useState(false);
 
   const field = STEPS[step];
   const last = step === STEPS.length - 1;
@@ -49,10 +52,17 @@ export default function OnboardingScreen() {
   };
 
   const back = () => setStep((s) => Math.max(0, s - 1));
-  const next = () => {
-    if (!filled[field] || create.isPending) return;
-    if (!last) setStep(step + 1);
-    else create.mutate({ name, nativeLanguage, learningGoal, persona, nudgeTime, offerJustListen: true, timezone });
+  const busy = create.isPending || asking;
+  const next = async () => {
+    if (!filled[field] || busy) return;
+    if (!last) return setStep(step + 1);
+    // Saying no here only stops the nudge; You & Coach can turn it on later.
+    if (!create.isError) {
+      setAsking(true);
+      await askNudgePermission().catch(() => {});
+      setAsking(false);
+    }
+    create.mutate({ name, nativeLanguage, learningGoal, persona, nudgeTime, nudgeEnabled: true, offerJustListen: true, timezone });
   };
 
   // Android's back button steps back through the questions instead of leaving the app.
@@ -101,8 +111,8 @@ export default function OnboardingScreen() {
 
       <View style={[styles.footer, { paddingBottom: bottomInset + 16 }]}>
         <FieldError>{create.error ? saveErrorMessage(create.error) : null}</FieldError>
-        <Button onPress={next} disabled={!filled[field] || create.isPending}>
-          {!last ? 'Continue' : create.isPending ? 'Setting up…' : 'Start writing'}
+        <Button onPress={next} disabled={!filled[field] || busy}>
+          {!last ? 'Continue' : busy ? 'Setting up…' : 'Start writing'}
         </Button>
         {step === 0 && (
           <Pressable onPress={() => signOut()} accessibilityRole="button" hitSlop={8} style={styles.signOut}>

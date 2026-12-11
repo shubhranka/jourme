@@ -6,6 +6,7 @@ import type { Profile } from '@/data/types';
 
 import { useAuth } from './auth';
 import type { Database } from './database.types';
+import type { NudgePermission } from './notifications';
 import { supabase } from './supabase';
 
 type Row = Database['public']['Tables']['profiles']['Row'];
@@ -20,6 +21,8 @@ function fromRow(row: Row): Profile {
     name: row.display_name,
     persona: row.persona,
     nudgeTime: row.nudge_time.slice(0, 5), // "21:30:00"
+    nudgeEnabled: row.nudge_enabled,
+    pushToken: row.expo_push_token,
     nativeLanguage: row.native_language,
     learningGoal: row.learning_goal,
     offerJustListen: row.offer_just_listen,
@@ -33,6 +36,7 @@ function toInsert(userId: string, p: Profile): RowInsert {
     display_name: p.name.trim(),
     persona: p.persona,
     nudge_time: p.nudgeTime,
+    nudge_enabled: p.nudgeEnabled,
     native_language: p.nativeLanguage.trim(),
     learning_goal: p.learningGoal.trim(),
     offer_just_listen: p.offerJustListen,
@@ -45,6 +49,7 @@ function toUpdate(p: Partial<Profile>): RowUpdate {
   if (p.name !== undefined) row.display_name = p.name.trim();
   if (p.persona !== undefined) row.persona = p.persona;
   if (p.nudgeTime !== undefined) row.nudge_time = p.nudgeTime;
+  if (p.nudgeEnabled !== undefined) row.nudge_enabled = p.nudgeEnabled;
   if (p.nativeLanguage !== undefined) row.native_language = p.nativeLanguage.trim();
   if (p.learningGoal !== undefined) row.learning_goal = p.learningGoal.trim();
   if (p.offerJustListen !== undefined) row.offer_just_listen = p.offerJustListen;
@@ -138,6 +143,12 @@ export function useTimezoneSync(profile: Profile | null | undefined) {
     attempted.current = deviceZone;
     mutate({ timezone: deviceZone });
   }, [profile, deviceZone, mutate]);
+}
+
+// The nudge is on when the writer wants it and the phone lets Jourme notify. While the permission
+// is still being read (undefined), the setting alone decides.
+export function nudgeIsOn(profile: Pick<Profile, 'nudgeEnabled'>, permission: NudgePermission | undefined): boolean {
+  return profile.nudgeEnabled && permission !== 'ask' && permission !== 'blocked';
 }
 
 // Error copy for profile saves.

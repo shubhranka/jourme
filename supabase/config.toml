@@ -421,6 +421,14 @@ GEMINI_API_KEY = "env(GEMINI_API_KEY)"
 OPENROUTER_MODEL = "env(OPENROUTER_MODEL)"
 GROQ_MODEL = "env(GROQ_MODEL)"
 GEMINI_MODEL = "env(GEMINI_MODEL)"
+# The daily nudge (send-nudges). Both optional: EXPO_ACCESS_TOKEN only if the Expo project has
+# enhanced push security on; EXPO_PUSH_URL only to test against a stand-in for Expo's service.
+EXPO_ACCESS_TOKEN = "env(EXPO_ACCESS_TOKEN)"
+EXPO_PUSH_URL = "env(EXPO_PUSH_URL)"
+
+# pg_cron calls send-nudges with a secret API key, not a user's JWT; the function checks the key.
+[functions.send-nudges]
+verify_jwt = false
 
 [analytics]
 enabled = true

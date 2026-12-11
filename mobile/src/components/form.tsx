@@ -1,6 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { colors, fonts, radii } from '@/theme/tokens';
 
@@ -52,6 +53,38 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
+// An on/off setting: label and hint on the left, a checkbox on the right.
+export function CheckRow({
+  label,
+  hint,
+  checked,
+  onPress,
+  style,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityLabel={hint ? `${label}. ${hint}` : label}
+      aria-checked={checked}
+      style={[styles.checkRow, style]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.checkLabel}>{label}</Text>
+        {hint ? <Text style={styles.checkHint}>{hint}</Text> : null}
+      </View>
+      <View style={[styles.checkbox, checked && styles.checkboxOn]}>
+        {checked && <Icon name="check" size={16} strokeWidth={2.6} color="#FFFFFF" />}
+      </View>
+    </Pressable>
+  );
+}
+
 export function FieldError({ children }: { children: string | null | undefined }) {
   if (!children) return null;
   return (
@@ -62,6 +95,19 @@ export function FieldError({ children }: { children: string | null | undefined }
 }
 
 const styles = StyleSheet.create({
+  checkRow: { minHeight: 60, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  checkLabel: { fontFamily: fonts.semibold, fontSize: 15 },
+  checkHint: { fontSize: 12, color: colors.muted },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: colors.faint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: { borderWidth: 0, backgroundColor: colors.primary },
   input: {
     height: 52,
     paddingHorizontal: 16,

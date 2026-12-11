@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { useNudgeTaps, usePushRegistration } from '@/lib/notifications';
 import { useProfileQuery, useTimezoneSync } from '@/lib/profile';
 import { queryClient } from '@/lib/query';
 import { colors } from '@/theme/tokens';
@@ -60,6 +61,11 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   // keeps the sign-in screen up while the profile loads.
   const [booted, setBooted] = useState(false);
   if (ready && !booted) setBooted(true);
+
+  // The daily nudge: point the profile at this device, and open Today from a tapped nudge.
+  const inApp = known && !!profile;
+  usePushRegistration(inApp ? session.user.id : undefined, profile?.pushToken);
+  useNudgeTaps(booted && inApp);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

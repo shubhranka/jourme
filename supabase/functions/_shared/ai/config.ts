@@ -4,6 +4,7 @@
 // The project uses free models only; the defaults below are free (Gemini's needs billing for
 // privacy, so it isn't the default).
 
+import { cleanEnv as clean } from "../env.ts";
 import type { AiProvider } from "./core.ts";
 
 export const PROVIDERS: readonly AiProvider[] = ["openrouter", "groq", "gemini"];
@@ -52,12 +53,6 @@ export type AiConfig = {
   maxOutputTokens: number;
   warning?: string;
 };
-
-// Empty values and the Supabase CLI's unresolved "env(NAME)" placeholders count as unset.
-function clean(value: string | undefined): string | undefined {
-  const v = value?.trim();
-  return !v || /^env\(.*\)$/.test(v) ? undefined : v;
-}
 
 export function resolveAiConfig(getEnv: (name: string) => string | undefined): AiConfig {
   const requested = clean(getEnv("AI_PROVIDER"))?.toLowerCase();

@@ -163,16 +163,30 @@ isOneToOne: false
       referencedColumns: ["slug"]
     }
                   ]
-                },"profiles": {
+                },"nudges": {
                   Row: {
-                    "created_at": string,"display_name": string,"expo_push_token": string | null,"id": string,"learning_goal": string,"native_language": string,"nudge_time": string,"offer_just_listen": boolean,"persona": Database["public"]['Enums']["persona"],"timezone": string,"updated_at": string
+                    "attempts": number,"claimed_at": string,"error": string | null,"local_date": string,"receipt": string | null,"status": string,"ticket_id": string | null,"token": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name": string,"expo_push_token"?: string | null,"id": string,"learning_goal": string,"native_language": string,"nudge_time"?: string,"offer_just_listen"?: boolean,"persona"?: Database["public"]['Enums']["persona"],"timezone": string,"updated_at"?: string
+                    "attempts"?: number,"claimed_at"?: string,"error"?: string | null,"local_date": string,"receipt"?: string | null,"status"?: string,"ticket_id"?: string | null,"token": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string,"expo_push_token"?: string | null,"id"?: string,"learning_goal"?: string,"native_language"?: string,"nudge_time"?: string,"offer_just_listen"?: boolean,"persona"?: Database["public"]['Enums']["persona"],"timezone"?: string,"updated_at"?: string
+                    "attempts"?: number,"claimed_at"?: string,"error"?: string | null,"local_date"?: string,"receipt"?: string | null,"status"?: string,"ticket_id"?: string | null,"token"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"display_name": string,"expo_push_token": string | null,"id": string,"learning_goal": string,"native_language": string,"nudge_enabled": boolean,"nudge_time": string,"offer_just_listen": boolean,"persona": Database["public"]['Enums']["persona"],"timezone": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"display_name": string,"expo_push_token"?: string | null,"id": string,"learning_goal": string,"native_language": string,"nudge_enabled"?: boolean,"nudge_time"?: string,"offer_just_listen"?: boolean,"persona"?: Database["public"]['Enums']["persona"],"timezone": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"display_name"?: string,"expo_push_token"?: string | null,"id"?: string,"learning_goal"?: string,"native_language"?: string,"nudge_enabled"?: boolean,"nudge_time"?: string,"offer_just_listen"?: boolean,"persona"?: Database["public"]['Enums']["persona"],"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -197,7 +211,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "coach_claim":
+            "clear_push_token":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
+"coach_claim":
 { Args: { "p_entry_id": string,"p_model": string,"p_transcript"?: string,"p_user_id": string }; Returns: {
               "edited_transcript": string,"just_listen": boolean,"run_id": number
             }[]
@@ -247,6 +264,9 @@ isOneToOne: false
               "id": number,"text": string
             }[]
                            },
+"invoke_send_nudges":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "is_anniversary":
 { Args: { "d": string,"today": string }; Returns: boolean
                            },
@@ -255,6 +275,22 @@ isOneToOne: false
                            },
 "journal_date":
 { Args: { "at": string,"tz": string }; Returns: string
+                           },
+"nudge_claim":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "expires_at": string,"local_date": string,"prompt": string,"token": string,"user_id": string
+            }[]
+                           },
+"nudge_receipts_due":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "ticket_id": string
+            }[]
+                           },
+"nudge_record":
+{ Args: { "p_results": Json }; Returns: undefined
+                           },
+"nudge_record_receipts":
+{ Args: { "p_receipts": Json }; Returns: undefined
                            },
 "pick_prompt":
 { Args: { "not_this": number,"uid": string }; Returns: number
@@ -266,6 +302,9 @@ isOneToOne: false
 { Args: { "p_query": string }; Returns: {
               "entry_number": number,"id": string,"just_listen": boolean,"local_date": string,"mood": Database["public"]['Enums']["mood"],"snippet": string,"total": number
             }[]
+                           },
+"set_push_token":
+{ Args: { "p_token": string }; Returns: undefined
                            },
 "shuffle_today_prompt":
 { Args: Record<PropertyKey, never>; Returns: {

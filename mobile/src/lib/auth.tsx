@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { forgetDevice } from './notifications';
 import { queryClient } from './query';
 import { supabase } from './supabase';
 
@@ -49,8 +50,9 @@ export async function verifyCode(email: string, code: string): Promise<void> {
   if (error) throw error;
 }
 
-// Signs out this device only; other devices stay signed in.
+// Signs out this device only; other devices stay signed in. Nudges stop coming to this device.
 export async function signOut(): Promise<void> {
+  await forgetDevice();
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
