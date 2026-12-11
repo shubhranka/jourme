@@ -15,6 +15,7 @@ import { useBottomInset } from '@/lib/keyboard';
 import { askNudgePermission, openNotificationSettings, useNudgePermission } from '@/lib/notifications';
 import { nudgeIsOn, saveErrorMessage, useProfile, useUpdateProfile } from '@/lib/profile';
 import { plural } from '@/lib/text';
+import { forgetQueuedEntries } from '@/lib/upload-queue';
 import { colors, em, fonts, gutter, radii } from '@/theme/tokens';
 
 // Settings edited in this sheet, keyed by the URL segment (/settings/goal). Persona and the
@@ -150,7 +151,14 @@ function DeleteAccount() {
   const { session } = useAuth();
   const stats = useProfileStats().data;
   const [sure, setSure] = useState(false);
-  const remove = useMutation({ mutationFn: deleteAccount });
+  const remove = useMutation({
+    mutationFn: async () => {
+      const userId = session?.user.id;
+      await deleteAccount();
+      // Pages still waiting to upload belonged to the account too.
+      if (userId) forgetQueuedEntries(userId);
+    },
+  });
 
   const what = stats ? `your ${plural(stats.entryCount, 'entry', 'entries')}` : 'your entries';
   return (

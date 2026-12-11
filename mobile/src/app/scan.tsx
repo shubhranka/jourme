@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,10 +13,11 @@ import { Button, IconButton } from '@/components/buttons';
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { useUserId } from '@/lib/auth';
-import { startCoaching } from '@/lib/coach';
-import { useEntrySaved, useTodayPrompt } from '@/lib/entries';
+import { useTodayPrompt } from '@/lib/entries';
 import { plural } from '@/lib/text';
-import { MAX_PAGES, uploadEntry, uploadErrorMessage, type CapturedPage } from '@/lib/upload';
+import { MAX_PAGES, uploadErrorMessage, type CapturedPage } from '@/lib/upload';
+import { errorKind, type QueuedEntry } from '@/lib/upload-core';
+import { enqueue, QueueError, uploadQueued, useUploadQueue } from '@/lib/upload-queue';
 import { colors, fonts, radii } from '@/theme/tokens';
 
 const SCANNER = colors.scanner;
@@ -38,38 +39,38 @@ export default function ScanScreen() {
   const insets = useSafeAreaInsets();
   const userId = useUserId();
   const prompt = useTodayPrompt();
-  const entrySaved = useEntrySaved();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
 
   const [pages, setPages] = useState<CapturedPage[]>([]);
-  // The entry a failed save created; a retry with the same pages continues it.
-  const [entryId, setEntryId] = useState<string | null>(null);
+  // Once Done has kept the pages on the phone, they're saved: the upload queue owns them, and a
+  // failed upload is retried, here or later from Today.
+  const [queued, setQueued] = useState<QueuedEntry | null>(null);
+  const upload = useUploadQueue(userId).progress[queued?.id ?? ''];
   const [torch, setTorch] = useState(false);
   const [justListen, setJustListen] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [sheet, setSheet] = useState<'review' | 'discard' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [progress, setProgress] = useState({ saved: 0, total: 0 });
 
+  // Keeps the pages on the phone, then uploads them and hands them to Coach (a failure there
+  // leaves "Get feedback" on the entry). Resolves null if a background retry got there first.
   const save = useMutation({
-    mutationFn: () =>
-      uploadEntry({
-        userId: userId!,
-        pages,
-        promptId: prompt.data?.id ?? null,
-        justListen,
-        entryId,
-        onEntryCreated: setEntryId,
-        onProgress: (saved, total) => setProgress({ saved, total }),
-      }),
-    onSuccess: async (id) => {
-      entrySaved();
-      // Hand the pages to Coach. If that fails, the entry screen offers "Get feedback".
-      await startCoaching(id).catch(() => undefined);
-      router.replace({ pathname: '/entry/[id]', params: { id } });
+    mutationFn: async (): Promise<string | null> => {
+      let item = queued;
+      if (!item) {
+        item = await enqueue({ userId: userId!, pages, promptId: prompt.data?.id ?? null, justListen });
+        setQueued(item);
+      }
+      try {
+        return await uploadQueued(item.id);
+      } catch (e) {
+        if (e instanceof QueueError && e.code === 'not_queued') return null;
+        throw e;
+      }
     },
+    onSuccess: (id) => (id ? router.replace({ pathname: '/entry/[id]', params: { id } }) : leave()),
   });
 
   const full = pages.length >= MAX_PAGES;
@@ -82,12 +83,12 @@ export default function ScanScreen() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  const leave = () => {
+  const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
-  };
+  }, [router]);
   const close = () => {
-    if (pages.length > 0) setSheet('discard');
+    if (pages.length > 0 && !queued) setSheet('discard');
     else leave();
   };
 
@@ -95,6 +96,10 @@ export default function ScanScreen() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (busy) return true;
+      if (queued) {
+        leave();
+        return true;
+      }
       if (sheet) {
         setSheet(null);
         return true;
@@ -106,13 +111,9 @@ export default function ScanScreen() {
       return false;
     });
     return () => sub.remove();
-  }, [busy, sheet, pages.length]);
+  }, [busy, sheet, pages.length, queued, leave]);
 
-  // A different set of pages is a new entry, not a retry of a failed one.
-  const changePages = (next: CapturedPage[]) => {
-    setPages(next);
-    setEntryId(null);
-  };
+  const changePages = setPages;
 
   const addPages = (uris: string[]) => {
     const added = uris.slice(0, MAX_PAGES - pages.length).map((uri) => ({ key: newKey(), uri: imageUri(uri) }));
@@ -317,19 +318,34 @@ export default function ScanScreen() {
           {busy ? (
             <View style={styles.saving} accessibilityLiveRegion="polite" aria-live="polite">
               <ActivityIndicator color={colors.yellow} />
-              <Text style={styles.sheetTitle}>
-                {progress.total === 0 || progress.saved < progress.total
-                  ? `Saving page ${Math.min(progress.saved + 1, Math.max(progress.total, 1))} of ${Math.max(progress.total, pages.length)}…`
-                  : 'Finishing up…'}
-              </Text>
+              <Text style={styles.sheetTitle}>{savingText(queued, upload)}</Text>
             </View>
+          ) : queued ? (
+            <>
+              <Text style={styles.sheetTitle} accessibilityRole="header">
+                Saved on this phone
+              </Text>
+              <Text style={styles.sheetBody} accessibilityRole="alert">
+                {errorKind(save.error) === 'offline'
+                  ? `No connection right now. Jourme will upload your ${plural(queued.pageCount, 'page')} when you’re back online.`
+                  : `Jourme couldn’t upload your ${plural(queued.pageCount, 'page')} just now. It will keep trying.`}
+              </Text>
+              <View style={styles.sheetActions}>
+                <Button variant="outline" style={{ flex: 1 }} onPress={leave}>
+                  Done
+                </Button>
+                <Button variant="yellow" style={{ flex: 1 }} onPress={() => save.mutate()}>
+                  Try again
+                </Button>
+              </View>
+            </>
           ) : (
             <>
               <Text style={styles.sheetTitle} accessibilityRole="header">
                 Your pages weren’t saved
               </Text>
               <Text style={styles.sheetBody} accessibilityRole="alert">
-                {uploadErrorMessage(save.error)}
+                {uploadErrorMessage()}
               </Text>
               <View style={styles.sheetActions}>
                 <Button variant="outline" style={{ flex: 1 }} onPress={() => save.reset()}>
@@ -345,6 +361,13 @@ export default function ScanScreen() {
       )}
     </View>
   );
+}
+
+function savingText(queued: QueuedEntry | null, upload: { saved: number; total: number } | undefined): string {
+  if (!queued) return 'Getting your pages ready…';
+  const total = upload?.total ?? queued.pageCount;
+  const saved = upload?.saved ?? 0;
+  return saved < total ? `Saving page ${saved + 1} of ${total}…` : 'Finishing up…';
 }
 
 function CameraPermission({ canAskAgain, onAllow, onPick }: { canAskAgain: boolean; onAllow: () => void; onPick: () => void }) {

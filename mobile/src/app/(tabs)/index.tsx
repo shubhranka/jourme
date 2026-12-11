@@ -9,11 +9,14 @@ import { Screen } from '@/components/screen';
 import { JustListenTag, MoodTag } from '@/components/tags';
 import { Text } from '@/components/text';
 import type { EntrySummary, Streak, WeekDayState } from '@/data/types';
+import { useUserId } from '@/lib/auth';
 import { formatLongDate, greeting, relativeDay, toLocalDate } from '@/lib/dates';
 import { useLatestEntry, useShufflePrompt, useStreak, useTodayPrompt } from '@/lib/entries';
 import { useOnThisDay } from '@/lib/journal';
 import { useProfile } from '@/lib/profile';
 import { plural } from '@/lib/text';
+import { queueSummary } from '@/lib/upload-core';
+import { retryUploadsNow, useUploadQueue } from '@/lib/upload-queue';
 import { colors, em, fonts, radii } from '@/theme/tokens';
 
 const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -29,6 +32,7 @@ export default function TodayScreen() {
   const shuffle = useShufflePrompt();
   const latest = useLatestEntry();
   const onThisDay = useOnThisDay().data;
+  const queue = useUploadQueue(useUserId());
   if (!profile) return null;
 
   const streak = streakQuery.data ?? NO_STREAK;
@@ -45,6 +49,8 @@ export default function TodayScreen() {
       </View>
 
       <StreakCard streak={streak} />
+
+      <WaitingToUpload queue={queue} />
 
       {/* Once tonight's entry exists, it matters more than the prompt. */}
       {written && entryCard}
@@ -75,7 +81,7 @@ export default function TodayScreen() {
       </View>
 
       {!written && entryCard}
-      {latest.data === null && <HowItWorks />}
+      {latest.data === null && queue.items.length === 0 && <HowItWorks />}
 
       {onThisDay && <OnThisDayRow entry={onThisDay} />}
     </Screen>
@@ -108,6 +114,42 @@ function StreakCard({ streak }: { streak: Streak }) {
           </View>
         ))}
       </View>
+    </Card>
+  );
+}
+
+// Pages kept on this phone that haven't reached the server yet (offline, or a failed upload). They
+// upload on their own; "Try now" doesn't wait for the next retry.
+function WaitingToUpload({ queue: { items, progress } }: { queue: ReturnType<typeof useUploadQueue> }) {
+  if (items.length === 0) return null;
+  const { entries, pages, lastError } = queueSummary(items);
+  const current = items.map((i) => progress[i.id]).find(Boolean);
+
+  const title = entries === 1 ? `${plural(pages, 'page')} waiting to upload` : `${entries} entries waiting to upload`;
+  let message = 'Saved on this phone. They’ll upload when you’re back online.';
+  if (lastError === 'server') message = 'Saved on this phone. Jourme couldn’t upload them yet and will keep trying.';
+  if (current) message = current.saved < current.total ? `Uploading page ${current.saved + 1} of ${current.total}…` : 'Finishing up…';
+
+  return (
+    <Card style={{ gap: 10 }} accessibilityLiveRegion="polite" aria-live="polite">
+      <View style={styles.row}>
+        <View style={styles.uploadIcon} accessible={false}>
+          <Icon name="camera" size={20} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.uploadTitle}>{title}</Text>
+          <Text style={styles.muted13}>{message}</Text>
+        </View>
+      </View>
+      <Pressable
+        onPress={retryUploadsNow}
+        disabled={!!current}
+        aria-disabled={!!current}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={[styles.row6, current && { opacity: 0.4 }]}>
+        <Text style={styles.link}>{current ? 'Uploading…' : 'Try now'}</Text>
+      </Pressable>
     </Card>
   );
 }
@@ -210,6 +252,8 @@ const styles = StyleSheet.create({
   waiting: { fontSize: 15, lineHeight: 21, color: colors.inkSoft },
   excerpt: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 27.5, color: colors.handInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  uploadIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  uploadTitle: { fontFamily: fonts.bold, fontSize: 17 },
   howTitle: { fontFamily: fonts.bold, fontSize: 17 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   stepNumber: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

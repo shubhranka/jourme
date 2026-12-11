@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CoachNote, Correction, Entry, EntryStatus, EntrySummary, Mood, Persona, ProfileStats, Prompt, SavedEntry, Streak, WeekDayState } from '@/data/types';
 
 import { useUserId } from './auth';
+import { queryClient } from './query';
 import { supabase } from './supabase';
 
 // Query keys carry the user id, so one user's data never shows for another.
@@ -237,17 +238,20 @@ export function useSavedEntry(id: string) {
 // totals, Progress and the Journal (every month and search) can all change.
 export function useEntrySaved() {
   const uid = useUserId();
-  const queryClient = useQueryClient();
-  return () =>
-    Promise.all(
-      [
-        entryKeys.streak(uid),
-        entryKeys.latest(uid),
-        entryKeys.stats(uid),
-        entryKeys.progress(uid),
-        entryKeys.onThisDay(uid),
-        ['month', uid],
-        ['search', uid],
-      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-    );
+  return () => invalidateEntryQueries(uid);
+}
+
+// Everything a new or changed entry shows up in. Also called by the upload queue, outside React.
+export function invalidateEntryQueries(uid: string | undefined) {
+  return Promise.all(
+    [
+      entryKeys.streak(uid),
+      entryKeys.latest(uid),
+      entryKeys.stats(uid),
+      entryKeys.progress(uid),
+      entryKeys.onThisDay(uid),
+      ['month', uid],
+      ['search', uid],
+    ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  );
 }
