@@ -32,6 +32,8 @@ export default function TodayScreen() {
   if (!profile) return null;
 
   const streak = streakQuery.data ?? NO_STREAK;
+  const written = streak.writtenToday;
+  const entryCard = latest.data && <LatestEntryCard entry={latest.data} today={streak.today} />;
 
   return (
     <Screen>
@@ -44,6 +46,9 @@ export default function TodayScreen() {
 
       <StreakCard streak={streak} />
 
+      {/* Once tonight's entry exists, it matters more than the prompt. */}
+      {written && entryCard}
+
       <View style={styles.prompt}>
         <Text style={styles.promptEyebrow}>{"Tonight's prompt"}</Text>
         <Text style={styles.promptText} accessibilityLiveRegion="polite" aria-live="polite">
@@ -52,22 +57,25 @@ export default function TodayScreen() {
         <View style={styles.row10}>
           <Button variant="white" style={{ flex: 1 }} onPress={() => router.push('/scan')}>
             <Icon name="camera" size={20} />
-            <Text style={styles.buttonLabel}>Scan my page</Text>
+            <Text style={styles.buttonLabel}>{written ? 'Scan another page' : 'Scan my page'}</Text>
           </Button>
-          <IconButton
-            icon="shuffle"
-            accessibilityLabel="Shuffle prompt"
-            variant="bare"
-            strokeWidth={1.9}
-            color="#FFFFFF"
-            disabled={shuffle.isPending || !prompt.data}
-            style={[styles.shuffle, shuffle.isPending && { opacity: 0.5 }]}
-            onPress={() => shuffle.mutate()}
-          />
+          {!written && (
+            <IconButton
+              icon="shuffle"
+              accessibilityLabel="Shuffle prompt"
+              variant="bare"
+              strokeWidth={1.9}
+              color="#FFFFFF"
+              disabled={shuffle.isPending || !prompt.data}
+              style={[styles.shuffle, shuffle.isPending && { opacity: 0.5 }]}
+              onPress={() => shuffle.mutate()}
+            />
+          )}
         </View>
       </View>
 
-      {latest.data && <LatestEntryCard entry={latest.data} today={streak.today} />}
+      {!written && entryCard}
+      {latest.data === null && <HowItWorks />}
 
       {onThisDay && <OnThisDayRow entry={onThisDay} />}
     </Screen>
@@ -100,6 +108,31 @@ function StreakCard({ streak }: { streak: Streak }) {
           </View>
         ))}
       </View>
+    </Card>
+  );
+}
+
+// Before the first entry (design gap 3: Today for new writers).
+const STEPS = [
+  'Write a page in your notebook, on tonight’s prompt or anything else.',
+  'Scan it. Several pages make one entry.',
+  'Coach reads your handwriting and replies in about a minute.',
+];
+
+function HowItWorks() {
+  return (
+    <Card style={{ gap: 12 }}>
+      <Text style={styles.howTitle} accessibilityRole="header">
+        How Jourme works
+      </Text>
+      {STEPS.map((step, i) => (
+        <View key={i} style={styles.step}>
+          <View style={styles.stepNumber} accessible={false}>
+            <Text style={styles.stepDigit}>{i + 1}</Text>
+          </View>
+          <Text style={styles.stepText}>{step}</Text>
+        </View>
+      ))}
     </Card>
   );
 }
@@ -177,4 +210,9 @@ const styles = StyleSheet.create({
   waiting: { fontSize: 15, lineHeight: 21, color: colors.inkSoft },
   excerpt: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 27.5, color: colors.handInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  howTitle: { fontFamily: fonts.bold, fontSize: 17 },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  stepNumber: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  stepDigit: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
+  stepText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.inkSoft, paddingTop: 2 },
 });

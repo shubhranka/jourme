@@ -21,7 +21,8 @@ import { colors, em, fonts, radii } from '@/theme/tokens';
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export default function JournalScreen() {
-  const pageCount = useProfileStats().data?.pageCount ?? 0;
+  const stats = useProfileStats().data;
+  const pageCount = stats?.pageCount ?? 0;
   // The journal day (4 AM rollover) from the server; the device date until it loads.
   const today = useStreak().data?.today ?? toLocalDate(new Date());
   const [query, setQuery] = useState('');
@@ -38,7 +39,7 @@ export default function JournalScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder={`Search ${plural(pageCount, 'handwritten page')}`}
+          placeholder={pageCount > 0 ? `Search ${plural(pageCount, 'handwritten page')}` : 'Search your handwritten pages'}
           placeholderTextColor={colors.muted}
           accessibilityLabel="Search your notebook"
           returnKeyType="search"
@@ -59,7 +60,7 @@ export default function JournalScreen() {
         )}
       </View>
 
-      {trimmed ? <SearchResultsList query={trimmed} /> : <Browse today={today} />}
+      {trimmed ? <SearchResultsList query={trimmed} /> : <Browse today={today} isNew={stats?.entryCount === 0} />}
     </Screen>
   );
 }
@@ -113,8 +114,9 @@ function SearchResultsList({ query }: { query: string }) {
   );
 }
 
-// The month calendar, the month's moods and On this day.
-function Browse({ today }: { today: LocalDate }) {
+// The month calendar, the month's moods and On this day. Before the first entry, a line about
+// what will show up here instead of the moods (design gap 3).
+function Browse({ today, isNew }: { today: LocalDate; isNew: boolean }) {
   const router = useRouter();
   const [offset, setOffset] = useState(0); // months before today's
   const [selected, setSelected] = useState<LocalDate | null>(null);
@@ -243,15 +245,21 @@ function Browse({ today }: { today: LocalDate }) {
         </View>
       )}
 
-      <View style={styles.summary}>
-        {MOOD_ORDER.map((m) => (
-          <View key={m} style={styles.summaryCard} accessibilityLabel={`${MOODS[m].label}: ${plural(counts[m], 'day')}`}>
-            <View style={[styles.summaryDot, { backgroundColor: MOODS[m].color }]} />
-            <Text style={styles.summaryCount}>{counts[m]}</Text>
-            <Text style={styles.summaryName}>{MOODS[m].label}</Text>
-          </View>
-        ))}
-      </View>
+      {isNew ? (
+        <Text style={styles.status}>
+          Every page you scan lands here. Days take the colour of your mood, and search finds any word you wrote.
+        </Text>
+      ) : (
+        <View style={styles.summary}>
+          {MOOD_ORDER.map((m) => (
+            <View key={m} style={styles.summaryCard} accessibilityLabel={`${MOODS[m].label}: ${plural(counts[m], 'day')}`}>
+              <View style={[styles.summaryDot, { backgroundColor: MOODS[m].color }]} />
+              <Text style={styles.summaryCount}>{counts[m]}</Text>
+              <Text style={styles.summaryName}>{MOODS[m].label}</Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {onThisDay && <OnThisDayCard entry={onThisDay} />}
     </>
